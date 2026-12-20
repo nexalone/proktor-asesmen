@@ -1,1 +1,655 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>Browser asesmen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: satu kolom sempit untuk ponsel; latar biru pucat dengan kartu putih berbayangan halus, aksen emas dari logo hanya di garis pindai dan peringatan waktu */
+:root{
+  --bg:#eef3fa; --tint:#dce7f9; --surface:#ffffff; --surface2:#e9eff8; --fg:#1c2842; --muted:#5f6d88; --line:#dbe3f0;
+  --accent:#3d64bd; --accent-fg:#ffffff; --accent-soft:#e1eafa; --accent-line:#b9ccf0;
+  --ok:#1f7355; --ok-soft:#dcf2e8; --warn:#85600f; --warn-soft:#fbefcc; --bad:#a53a46; --bad-soft:#fbe3e6; --gold:#e9b82e;
+  --shadow:0 1px 2px rgba(28,40,66,.05),0 12px 30px -16px rgba(28,40,66,.2);
+  --sans:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1525; --tint:#17233f; --surface:#162036; --surface2:#1e2a46; --fg:#e7edf9; --muted:#9aa7c2; --line:#273555;
+    --accent:#8db0ff; --accent-fg:#0c1a3c; --accent-soft:#1d2d55; --accent-line:#37508a;
+    --ok:#6fd0a7; --ok-soft:#163a2e; --warn:#ecc56a; --warn-soft:#3a2f12; --bad:#f2a0a9; --bad-soft:#3d2128;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -16px rgba(0,0,0,.65); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1525; --tint:#17233f; --surface:#162036; --surface2:#1e2a46; --fg:#e7edf9; --muted:#9aa7c2; --line:#273555;
+  --accent:#8db0ff; --accent-fg:#0c1a3c; --accent-soft:#1d2d55; --accent-line:#37508a;
+  --ok:#6fd0a7; --ok-soft:#163a2e; --warn:#ecc56a; --warn-soft:#3a2f12; --bad:#f2a0a9; --bad-soft:#3d2128;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -16px rgba(0,0,0,.65); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background-color:var(--bg);background-image:linear-gradient(180deg,var(--tint),var(--bg) 380px);background-repeat:no-repeat;
+  color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.55;margin:0;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.shell{max-width:520px;margin:0 auto;padding-block:22px 44px}
+.brand{margin-bottom:18px}
+.schrow{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.schrow .logo{height:48px;width:auto;flex:none;filter:drop-shadow(0 4px 8px rgba(40,70,150,.22))}
+.sch{font-size:.86rem;letter-spacing:.05em;text-transform:uppercase;color:var(--fg);font-weight:700;line-height:1.3}
+.sch .al{display:block;text-transform:none;letter-spacing:0;font-weight:400;font-size:.8rem;color:var(--muted);margin-top:3px;line-height:1.4;text-wrap:balance}
+.schrow.lg{gap:14px;margin-bottom:26px}
+.schrow.lg .logo{height:80px}
+.schrow.lg .sch{font-size:clamp(1rem,5vw,1.3rem);letter-spacing:.03em;line-height:1.2;min-width:0}
+.schrow.lg .sch .al{font-size:clamp(.74rem,3.2vw,.84rem)}
+.brand .ttl{text-align:center}
+.brand .ttl h1{margin:0 0 6px;font-size:1.95rem;letter-spacing:.01em;font-weight:700}
+.brand .ttl p{margin:0 0 6px}
+h1{font-size:1.6rem;line-height:1.2;margin:4px 0 4px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:1.15rem;margin:0 0 6px;font-weight:700}
+h3{font-size:1.04rem;margin:0;font-weight:700;line-height:1.3}
+p{margin:0 0 12px}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border-radius:14px;border:1px solid var(--line);
+  background:var(--surface);cursor:pointer;font-weight:600;font-size:.95rem;text-decoration:none;color:var(--fg);transition:background .15s,transform .15s,box-shadow .15s}
+.btn:hover{background:var(--surface2)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);box-shadow:0 8px 18px -10px var(--accent)}
+.btn.primary:hover{background:var(--accent);filter:brightness(1.07)}
+.btn.ghost{background:transparent}
+.btn.lg{width:100%;padding:15px 18px;font-size:1.02rem;border-radius:16px}
+.btn.sm{padding:7px 14px;font-size:.84rem;border-radius:12px}
+.btn[disabled]{opacity:.5;cursor:not-allowed;filter:none;box-shadow:none}
+.stack{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:20px;min-width:0;box-shadow:var(--shadow)}
+.notice{border-radius:16px;padding:12px 16px;font-size:.92rem;margin-bottom:14px}
+.notice.warn{background:var(--warn-soft);color:var(--warn)}
+.notice.bad{background:var(--bad-soft);color:var(--bad)}
+.notice.ok{background:var(--ok-soft);color:var(--ok)}
+.notice.info{background:var(--surface2);color:var(--fg)}
+/* login */
+.scan{position:relative;aspect-ratio:1/1;max-height:54vh;width:100%;background:#0e1730;border-radius:28px;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+.scan video{width:100%;height:100%;object-fit:cover;display:block}
+.scan .frame{position:absolute;inset:17%;--c:rgba(255,255,255,.95);border-radius:16px;box-shadow:0 0 0 999px rgba(10,16,34,.38);pointer-events:none;
+  background:
+  linear-gradient(var(--c),var(--c)) 0 0/34px 4px no-repeat,linear-gradient(var(--c),var(--c)) 0 0/4px 34px no-repeat,
+  linear-gradient(var(--c),var(--c)) 100% 0/34px 4px no-repeat,linear-gradient(var(--c),var(--c)) 100% 0/4px 34px no-repeat,
+  linear-gradient(var(--c),var(--c)) 0 100%/34px 4px no-repeat,linear-gradient(var(--c),var(--c)) 0 100%/4px 34px no-repeat,
+  linear-gradient(var(--c),var(--c)) 100% 100%/34px 4px no-repeat,linear-gradient(var(--c),var(--c)) 100% 100%/4px 34px no-repeat}
+.scan .frame::after{content:"";position:absolute;left:7%;right:7%;top:4%;height:2px;border-radius:2px;background:var(--gold);box-shadow:0 0 14px var(--gold);opacity:0}
+.scan.on .frame::after{opacity:.95;animation:sweep 2.4s ease-in-out infinite alternate}
+@keyframes sweep{from{top:4%}to{top:94%}}
+.scan .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#b4c1dd;font-size:.95rem;padding:24px;text-align:center}
+.smsg{min-height:1.6em;margin:14px 0 12px;font-size:.95rem;text-align:center;color:var(--muted)}
+.smsg.bad{color:var(--bad);font-weight:600}
+.scanact{display:flex;justify-content:center}
+details.manual{margin-top:20px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow)}
+details.manual summary{cursor:pointer;font-weight:600;font-size:.95rem}
+form.inl{display:flex;gap:8px;margin-top:12px}
+input.txt{flex:1;min-width:0;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:13px 16px;width:100%;font-size:1.05rem}
+input.txt:focus{background:var(--surface)}
+/* konfirmasi */
+.idc{text-align:center;padding:26px 20px}
+.av{width:46px;height:46px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:.03em;flex:none;border:1px solid var(--accent-line)}
+.av.lg{width:72px;height:72px;font-size:1.5rem;margin:0 auto 18px}
+dl.id{margin:0;display:grid;gap:2px}
+dl.id dt{font-size:.74rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600;margin-top:14px}
+dl.id dt:first-child{margin-top:0}
+dl.id dd{margin:0}
+dl.id dd.big{font-size:1.45rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+/* jadwal */
+.prof{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:14px}
+.who{min-width:0;flex:1}
+.who b{display:block;font-size:1rem;overflow-wrap:anywhere;line-height:1.3}
+.who span{color:var(--muted);font-size:.85rem}
+.clockrow{display:inline-flex;align-items:baseline;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:6px 16px;margin-bottom:4px;flex-wrap:wrap}
+.clk{font-family:var(--mono);font-size:1.1rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent)}
+h1.pg{font-size:1.5rem;margin:14px 0 6px}
+.dayhead{display:flex;align-items:center;gap:12px;font-size:.76rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700;margin:22px 0 10px}
+.dayhead::after{content:"";flex:1;height:1px;background:var(--line)}
+.ses{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;
+  background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:12px;color:var(--fg);box-shadow:var(--shadow)}
+button.ses{cursor:pointer;font:inherit;background:linear-gradient(135deg,var(--accent-soft),var(--surface) 75%);border-color:var(--accent-line);transition:transform .15s,box-shadow .15s}
+button.ses:hover{transform:translateY(-1px)}
+.ses .ico{width:48px;height:48px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--surface2);color:var(--muted)}
+.ses .ico svg{width:24px;height:24px}
+.ses .meta{color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums;margin-top:2px}
+.stline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
+.chip{display:inline-block;padding:3px 11px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--surface2);color:var(--muted);white-space:nowrap}
+.stline .sub{font-size:.82rem;color:var(--muted)}
+.ses.st-now .ico{background:var(--accent);color:var(--accent-fg)}
+.ses.st-now .chip{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-line)}
+.ses.st-done .ico{background:var(--ok-soft);color:var(--ok)}
+.ses.st-done .chip{background:var(--ok-soft);color:var(--ok)}
+.ses.st-habis .ico{background:var(--bad-soft);color:var(--bad)}
+.ses.st-habis .chip{background:var(--bad-soft);color:var(--bad)}
+.ses.st-soon,.ses.st-habis{box-shadow:none}
+.ses .go{font-size:.84rem;font-weight:700;color:var(--accent-fg);background:var(--accent);border-radius:99px;padding:8px 16px;white-space:nowrap}
+/* dialog */
+.mask{position:fixed;inset:0;background:rgba(14,21,37,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.modal{background:var(--surface);border-radius:28px 28px 0 0;padding:26px 22px calc(24px + env(safe-area-inset-bottom,0px));width:min(480px,100%);max-height:92vh;overflow:auto;box-shadow:0 -24px 60px -24px rgba(0,0,0,.45)}
+.modal h2{font-size:1.25rem;text-align:center}
+.modal p{text-align:center}
+@media (min-width:560px){.mask{align-items:center;padding:16px}.modal{border-radius:28px}}
+.tkin{font-family:var(--mono);font-size:1.9rem;font-weight:600;letter-spacing:.3em;text-align:center;text-transform:uppercase;padding:16px 8px;border-radius:18px}
+/* ujian */
+.exam{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.exam .bar{display:flex;align-items:center;gap:12px;padding:10px max(14px,env(safe-area-inset-left,0px));background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 8px 20px -16px rgba(0,0,0,.45);position:relative;z-index:1}
+.exam .bar .t{min-width:0;flex:1}
+.exam .bar .t b{display:block;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exam .bar .t span{display:block;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exam .cd{text-align:right;line-height:1.15;background:var(--accent-soft);border-radius:14px;padding:5px 12px}
+.exam .cd small{display:block;font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:600}
+.exam .cd b{font-family:var(--mono);font-size:1.12rem;font-variant-numeric:tabular-nums;color:var(--accent)}
+.exam .cd.warn{background:var(--warn-soft)}
+.exam .cd.warn b{color:var(--warn)}
+.exam .cd.bad{background:var(--bad-soft)}
+.exam .cd.bad b{color:var(--bad)}
+.exam .hint{font-size:.8rem;color:var(--muted);padding:7px 14px;background:var(--surface2)}
+.exam iframe{flex:1;width:100%;border:0;background:#fff;min-height:0}
+.exam .foot{padding:8px 12px;font-size:.8rem;text-align:center;background:var(--surface);border-top:1px solid var(--line)}
+.exam .foot a{color:var(--accent);font-weight:600}
+/* akhir */
+.end{text-align:center;padding-top:4vh}
+.end .schrow{justify-content:center;margin-bottom:28px}
+.end .big{width:96px;height:96px;border-radius:50%;margin:0 auto 20px;display:flex;align-items:center;justify-content:center;background:var(--ok-soft);color:var(--ok);box-shadow:var(--shadow)}
+.end .big.bad{background:var(--bad-soft);color:var(--bad)}
+.end .big svg{width:48px;height:48px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);
+  padding:10px 18px;border-radius:99px;font-size:.9rem;z-index:80;max-width:calc(100vw - 32px)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="dlg"></div>
+<div id="toast" hidden></div>
 
+<script src="config.js"></script>
+<script>
+(function(){
+'use strict';
+var C=Object.assign({sekolah:'SMP NEGERI 1 KALIWEDI',alamat:'Jl. Raya Ki Gesang Prajawinangun Kulon - Kaliwedi',logo:'logo.png',apiUrl:'',siswaUrl:'../data/siswa.csv',jadwalUrl:'https://nexalone.github.io/proktor-asesmen/data/jadwal-ujian.json',selesaiMenit:30,zona:'+07:00',demo:false},window.UJIAN||{});
+var TZ='Asia/Jakarta';
+var $=function(s,r){return (r||document).querySelector(s)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var pad=function(n){return String(n).padStart(2,'0')};
+
+/* ---------- penyimpanan ---------- */
+var SK='ujian.siswa',AK='ujian.aktif',DK='ujian.selesai',memDone={};
+function sget(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}}
+function sset(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function lget(k){try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return {}}}
+function lset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function doneKey(nisn,id){return nisn+'|'+id}
+function doneAt(nisn,id){var k=doneKey(nisn,id);return memDone[k]||lget(DK)[k]||null}
+function setDone(nisn,id){var k=doneKey(nisn,id),t=Date.now(),o=lget(DK);o[k]=t;memDone[k]=t;lset(DK,o)}
+
+/* ---------- token: membuka tautan soal yang terkunci ---------- */
+function unb64(s){var r=atob(s),b=new Uint8Array(r.length);for(var i=0;i<r.length;i++)b[i]=r.charCodeAt(i);return b}
+function normTok(t){return String(t||'').toUpperCase().replace(/\s+/g,'')}
+function deriveKey(token,salt,iter){
+  return crypto.subtle.importKey('raw',new TextEncoder().encode(token),'PBKDF2',false,['deriveKey']).then(function(base){
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])});
+}
+function openLink(token,id,box){
+  var iter=Math.min(Math.max(parseInt(box.n,10)||150000,1000),1000000);
+  return deriveKey(normTok(token),unb64(box.s),iter).then(function(key){
+    return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.i),additionalData:new TextEncoder().encode(id)},key,unb64(box.c))
+  }).then(function(pt){return new TextDecoder().decode(pt)});
+}
+function soalOk(u){return /^https?:\/\//i.test(u)||/^demo:/.test(u)}
+
+/* ---------- kelas & data siswa ---------- */
+function normKelas(k){
+  k=String(k||'').trim().toUpperCase();
+  var R={VII:'7',VIII:'8',IX:'9'};
+  k=k.replace(/^(VIII|VII|IX)(?=[\s-]*[A-Z]?$)/,function(m){return R[m]});
+  return k.replace(/^(\d+)[\s-]+([A-Z])$/,'$1$2');
+}
+function kelasCocok(target,kelas){
+  var ts=String(target||'').split(/[,\s]+/).filter(Boolean).map(normKelas);
+  if(!ts.length)return true;
+  kelas=normKelas(kelas);
+  return ts.some(function(t){return t===kelas||(/^\d+$/.test(t)&&kelas.replace(/[A-Z]+$/,'')===t)});
+}
+function csvRows(text){
+  text=text.replace(/^\uFEFF/,'');
+  var first=text.split(/\r?\n/)[0]||'',best=';',bc=-1;
+  [';',',','\t','|'].forEach(function(d){var c=first.split(d).length;if(c>bc){bc=c;best=d}});
+  var rows=[],row=[],cur='',q=false;
+  for(var i=0;i<text.length;i++){var c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;
+    else if(c===best){row.push(cur);cur=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cur);cur='';if(row.some(function(x){return x.trim()!==''}))rows.push(row);row=[]}
+    else cur+=c}
+  row.push(cur);if(row.some(function(x){return x.trim()!==''}))rows.push(row);
+  return rows;
+}
+function parseSiswa(text){
+  var rows=csvRows(text),ix={nisn:0,nama:1,kelas:2};
+  if(rows.length){
+    var hd=rows[0].map(function(x){return x.trim().toLowerCase()});
+    if(hd.indexOf('nama')>=0||hd.indexOf('nisn')>=0){rows.shift();['nisn','nama','kelas'].forEach(function(k){var j=hd.indexOf(k);if(j>=0)ix[k]=j})}
+  }
+  var out=[];
+  rows.forEach(function(r){var nama=(r[ix.nama]||'').trim();if(!nama)return;
+    out.push({nisn:(r[ix.nisn]||'').trim(),nama:nama,kelas:normKelas(r[ix.kelas])})});
+  return out;
+}
+function nisnFrom(txt){txt=String(txt||'').trim();var m=txt.match(/\d{6,}/);return m?m[0]:txt.replace(/\s+/g,'')}
+var strip0=function(s){return String(s).replace(/^0+/,'')};
+function ini(n){var q=String(n||'').trim().split(/\s+/);return (((q[0]||'')[0]||'')+((q[1]||'')[0]||'')).toUpperCase()}
+function findSiswa(nisn){
+  if(!ST.idx||!nisn)return null;
+  return ST.idx.exact[nisn]||ST.idx.loose[strip0(nisn)]||null;
+}
+
+/* ---------- waktu (zona WIB, jam server bila tersedia) ---------- */
+var ST={view:'boot',siswa:null,pending:null,sesi:[],offset:0,syncNote:'jam perangkat',idx:null,siswaState:'loading',siswaErr:'',
+  siswaBusy:false,jadwalState:'loading',jadwalErr:'',msg:null,showPast:false,dlg:null,aktif:null,akhir:null,sig:'',ticks:0};
+function now(){return Date.now()+ST.offset}
+function tms(tgl,jam){return new Date(tgl+'T'+jam+':00'+C.zona).getTime()}
+function startMs(s){return tms(s.tanggal,s.mulai)}
+function endMs(s){return tms(s.tanggal,s.selesai)}
+function openMs(s){return startMs(s)-(parseInt(s.bukaMenit,10)||0)*60000}
+function fmtJam(ms){return new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:TZ})}
+function fmtJamDetik(ms){return new Date(ms).toLocaleTimeString('en-GB',{hour12:false,timeZone:TZ})}
+function tglWib(ms){return new Date(ms).toLocaleDateString('en-CA',{timeZone:TZ})}
+function fmtTgl(tgl){return new Date(tms(tgl,'12:00')).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:TZ})}
+function fmtHMS(ms){var s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);s=s%60;return h+':'+pad(m)+':'+pad(s)}
+function status(s,n){
+  if(ST.siswa&&doneAt(ST.siswa.nisn,s.id))return 'done';
+  if(n>endMs(s))return 'habis';
+  if(n>=openMs(s))return 'now';
+  return 'soon';
+}
+function mine(){return ST.siswa?ST.sesi.filter(function(s){return kelasCocok(s.kelas,ST.siswa.kelas)}):[]}
+function sesiById(id){return ST.sesi.filter(function(s){return s.id===id})[0]}
+
+/* ---------- ikon ---------- */
+var IC={
+  soon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  now:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
+  habis:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12M6 21h12"/><path d="M7.5 3c0 5 4.5 6 4.5 9s-4.5 4-4.5 9M16.5 3c0 5-4.5 6-4.5 9s4.5 4 4.5 9"/></svg>',
+  done:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>'
+};
+var LABEL={soon:'Belum waktunya',now:'Kerjakan sekarang',habis:'Waktu telah habis',done:'Sudah dikerjakan'};
+
+/* ---------- pemuatan data ---------- */
+function modeApi(){return !!C.apiUrl&&!C.demo}
+function loadSiswa(){
+  if(modeApi()){
+    if(/GANTI/.test(C.apiUrl)){ST.siswaState='fail';ST.siswaErr='apiUrl di config.js belum diisi'}else{ST.siswaState='ok';ST.siswaErr=''}
+    updLogin();return Promise.resolve();
+  }
+  if(ST.siswaBusy)return Promise.resolve();
+  ST.siswaBusy=true;ST.siswaState='loading';ST.siswaErr='';updLogin();
+  var p=C.demo&&C.siswaCsv?Promise.resolve(C.siswaCsv):fetch(C.siswaUrl,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text()});
+  return p.then(function(tx){
+    var l=parseSiswa(tx);if(!l.length)throw new Error('berkas kosong atau formatnya bukan NISN;nama;kelas');
+    var ix={exact:{},loose:{}};l.forEach(function(x){if(x.nisn){ix.exact[x.nisn]=x;ix.loose[strip0(x.nisn)]=x}});
+    ST.idx=ix;ST.siswaState='ok';
+  }).catch(function(e){ST.siswaState='fail';ST.siswaErr=String(e&&e.message||e)}).then(function(){ST.siswaBusy=false;updLogin()});
+}
+function loadJadwal(){
+  var p;
+  if(C.demo&&C.jadwalDemo){p=C.jadwalDemo().then(function(o){return {o:o,offset:0,srv:false}})}
+  else{
+    var t0=Date.now(),u=C.jadwalUrl+(C.jadwalUrl.indexOf('?')<0?'?':'&')+'t='+t0;
+    p=fetch(u,{cache:'no-store'}).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var t1=Date.now(),d=r.headers.get('Date'),age=parseInt(r.headers.get('Age'),10)||0,off=0,srv=false;
+      if(d){var sv=Date.parse(d);if(!isNaN(sv)){off=sv+age*1000-Math.round((t0+t1)/2);srv=true}}
+      return r.json().then(function(o){return {o:o,offset:off,srv:srv}});
+    });
+  }
+  return p.then(function(r){
+    var o=r.o;if(!o||!Array.isArray(o.sessions))throw new Error('format jadwal tidak dikenal');
+    ST.sesi=o.sessions.filter(function(s){return s&&s.id&&s.mapel&&/^\d{4}-\d{2}-\d{2}$/.test(s.tanggal)&&/^\d{1,2}:\d{2}$/.test(s.mulai)&&/^\d{1,2}:\d{2}$/.test(s.selesai)});
+    ST.sesi.forEach(function(s){s.mulai=pad2(s.mulai);s.selesai=pad2(s.selesai);s.kelas=normKelas(s.kelas)});
+    ST.offset=r.offset;
+    ST.syncNote=r.srv?'jam server':'jam perangkat';
+    ST.jadwalState='ok';ST.jadwalErr='';
+  }).catch(function(e){
+    ST.jadwalState=ST.sesi.length?'stale':'fail';ST.jadwalErr=String(e&&e.message||e);
+  });
+}
+function pad2(t){var p=String(t).split(':');return pad(p[0])+':'+p[1]}
+
+/* ---------- pemindai QR ---------- */
+var scan={stream:null,t:0,det:null,busy:false,hold:0};
+var JSQR=['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js','https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js'];
+function loadJsQR(){
+  if(window.jsQR)return Promise.resolve();
+  var i=0;
+  return new Promise(function(res,rej){
+    (function next(){
+      if(i>=JSQR.length)return rej(new Error('pustaka QR tidak termuat'));
+      var s=document.createElement('script');s.src=JSQR[i++];
+      s.onload=function(){window.jsQR?res():next()};s.onerror=next;document.head.appendChild(s);
+    })();
+  });
+}
+function ensureDecoder(){
+  scan.det=null;
+  if('BarcodeDetector' in window&&window.BarcodeDetector.getSupportedFormats){
+    return window.BarcodeDetector.getSupportedFormats().then(function(f){
+      if(f.indexOf('qr_code')>=0){scan.det=new window.BarcodeDetector({formats:['qr_code']});return}
+      return loadJsQR();
+    },loadJsQR);
+  }
+  return loadJsQR();
+}
+function setScanMsg(m,cls){var e=$('#smsg');if(e){e.textContent=m||'';e.className='smsg'+(cls?' '+cls:'')}}
+function startScan(){
+  stopScan();
+  var v=$('#vid');if(!v)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setScanMsg('Kamera tidak tersedia di peramban ini. Ketik NISN di bawah.','bad');return}
+  setScanMsg('Meminta izin kamera...');
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(st){
+    if(ST.view!=='login'){st.getTracks().forEach(function(t){t.stop()});throw new Error('batal')}
+    scan.stream=st;v.srcObject=st;v.setAttribute('playsinline','');
+    var ph=$('#ph');if(ph)ph.hidden=true;
+    return v.play();
+  }).then(function(){return ensureDecoder()}).then(function(){
+    var sc=$('.scan');if(sc)sc.classList.add('on');
+    setScanMsg('Arahkan QR pada kartu ujian ke kamera.');
+    tickScan();
+  }).catch(function(e){
+    if(e&&e.message==='batal')return;
+    var ph=$('#ph');if(ph){ph.hidden=false}
+    setScanMsg(e&&e.name==='NotAllowedError'?'Izin kamera ditolak. Izinkan kamera di pengaturan peramban, atau ketik NISN di bawah.':
+      (e&&/pustaka QR/.test(e.message)?'Pemindai QR tidak bisa dimuat. Ketik NISN di bawah.':'Kamera tidak bisa dibuka. Ketik NISN di bawah.'),'bad');
+  });
+}
+function stopScan(){
+  clearTimeout(scan.t);scan.busy=false;
+  if(scan.stream){scan.stream.getTracks().forEach(function(t){t.stop()});scan.stream=null}
+  var v=$('#vid');if(v)v.srcObject=null;
+  var sc=$('.scan');if(sc)sc.classList.remove('on');
+}
+var cv=null;
+function tickScan(){
+  var v=$('#vid');if(!v||!scan.stream||ST.view!=='login')return;
+  if(v.readyState>=2&&!scan.busy&&Date.now()>scan.hold){
+    scan.busy=true;var p;
+    if(scan.det){p=scan.det.detect(v).then(function(r){return r.length?r[0].rawValue:null})}
+    else{
+      var w=Math.min(640,v.videoWidth||640),h=Math.round(w*(v.videoHeight||480)/(v.videoWidth||640));
+      cv=cv||document.createElement('canvas');cv.width=w;cv.height=h;
+      var cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(v,0,0,w,h);
+      var d=cx.getImageData(0,0,w,h),r=window.jsQR&&window.jsQR(d.data,w,h,{inversionAttempts:'dontInvert'});
+      p=Promise.resolve(r?r.data:null);
+    }
+    p.then(function(txt){scan.busy=false;if(txt)onScanned(txt,true);else scan.t=setTimeout(tickScan,120)},function(){scan.busy=false;scan.t=setTimeout(tickScan,250)});
+  }else scan.t=setTimeout(tickScan,150);
+}
+function cariApi(nisn){
+  var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){if(ctl)ctl.abort()},10000);
+  return fetch(String(C.apiUrl).replace(/\/+$/,'')+'/api/ujianMasuk',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({nisn:nisn}),cache:'no-store',signal:ctl?ctl.signal:undefined})
+    .then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.ok&&j&&j.nisn)return j;
+      var e=new Error(j&&j.galat||'Server menolak ('+r.status+')');e.kode=r.status;throw e;
+    })}).then(function(j){clearTimeout(to);return j},function(e){clearTimeout(to);throw e});
+}
+function onScanned(txt,fromCam){
+  var nisn=nisnFrom(txt);
+  if(modeApi()){
+    if(ST.siswaState!=='ok'){setScanMsg('Alamat server data siswa belum diatur. Hubungi proktor.','bad');if(fromCam)scan.t=setTimeout(tickScan,1500);return}
+    if(ST.cari)return;
+    ST.cari=true;setScanMsg('Memeriksa NISN '+nisn+'...','');
+    cariApi(nisn).then(function(rec){
+      ST.cari=false;stopScan();ST.pending=rec;ST.view='confirm';render();
+    },function(e){
+      ST.cari=false;
+      var tak=e&&e.kode===404,msg=tak?'NISN '+nisn+' tidak terdaftar. Periksa kartu ujian Anda.':(e&&e.kode?e.message:'Server data siswa tidak terjangkau. Periksa internet lalu coba lagi.');
+      setScanMsg(msg,'bad');if(fromCam){scan.hold=Date.now()+2500;scan.t=setTimeout(tickScan,300)}
+    });
+    return;
+  }
+  if(ST.siswaState!=='ok'){setScanMsg('Data siswa belum siap. Tunggu sebentar.','bad');if(fromCam)scan.t=setTimeout(tickScan,600);return}
+  var rec=findSiswa(nisn);
+  if(!rec){setScanMsg('NISN '+nisn+' tidak terdaftar. Periksa kartu ujian Anda.','bad');if(fromCam){scan.hold=Date.now()+2000;scan.t=setTimeout(tickScan,300)}return}
+  stopScan();ST.pending=rec;ST.view='confirm';render();
+}
+
+/* ---------- tampilan ---------- */
+function schRow(big){
+  if(!C.sekolah&&!C.logo)return '';
+  return '<div class="schrow'+(big?' lg':'')+'">'+(C.logo?'<img class="logo" src="'+esc(C.logo)+'" alt="Logo '+esc(C.sekolah)+'" onerror="this.remove()">':'')+
+    (C.sekolah?'<div class="sch">'+esc(C.sekolah)+(big&&C.alamat?'<span class="al">'+esc(C.alamat)+'</span>':'')+'</div>':'')+'</div>';
+}
+function head(title,sub){
+  return '<header class="brand">'+schRow(true)+'<div class="ttl"><h1>'+esc(title)+'</h1>'+(sub?'<p class="muted">'+esc(sub)+'</p>':'')+'</div></header>';
+}
+function vLogin(){
+  return '<div class="shell">'+head('Asesmen','Scan QR kartu ujian Anda.')+
+    '<div class="scan"><video id="vid" muted playsinline></video><div class="frame"></div><div class="ph" id="ph">Kamera belum aktif</div></div>'+
+    '<div id="smsg" class="smsg" role="status"></div>'+
+    '<div class="scanact"><button class="btn" data-act="scanStart">Aktifkan kamera</button></div>'+
+    '<details class="manual" id="manual"><summary>Kamera tidak bisa dipakai? Ketik NISN</summary>'+
+    '<form class="inl" id="mform"><input class="txt mono" id="nisnIn" inputmode="numeric" autocomplete="off" placeholder="NISN" aria-label="NISN"><button class="btn primary" type="submit">Cari</button></form></details>'+
+    '<div id="dstat" class="small muted" style="margin-top:14px" role="status"></div></div>';
+}
+function updLogin(){
+  var e=$('#dstat');if(!e||ST.view!=='login')return;
+  if(ST.siswaState==='loading')e.textContent='Memuat data siswa...';
+  else if(ST.siswaState==='fail')e.innerHTML='<span style="color:var(--bad)">Data siswa belum terbaca ('+esc(ST.siswaErr)+').</span> <button class="btn sm" data-act="siswaUlang">Coba lagi</button>';
+  else e.textContent='';
+}
+function vConfirm(){
+  var p=ST.pending;
+  return '<div class="shell">'+head('Konfirmasi data','Pastikan nama dan kelas ini sesuai dengan Anda.')+
+    '<div class="card idc"><div class="av lg" aria-hidden="true">'+esc(ini(p.nama))+'</div><dl class="id"><dt>Nama</dt><dd class="big">'+esc(p.nama)+'</dd><dt>Kelas</dt><dd class="big">'+esc(p.kelas||'-')+'</dd><dt>NISN</dt><dd class="mono">'+esc(p.nisn)+'</dd></dl></div>'+
+    '<div class="stack"><button class="btn primary lg" data-act="lanjut">Lanjut</button><button class="btn lg" data-act="ulang">Bukan saya, scan ulang</button></div></div>';
+}
+function statCard(s,n){
+  var st=status(s,n),time=s.mulai+' - '+s.selesai+' WIB',sub='';
+  if(st==='soon')sub='Dibuka pukul '+fmtJam(openMs(s));
+  else if(st==='now')sub='Berakhir pukul '+s.selesai;
+  else if(st==='done')sub='Selesai pukul '+fmtJam(doneAt(ST.siswa.nisn,s.id));
+  var inner='<div class="ico">'+IC[st]+'</div><div style="min-width:0"><h3>'+esc(s.mapel)+'</h3><div class="meta">'+time+'</div>'+
+    '<div class="stline"><span class="chip">'+LABEL[st]+'</span>'+(sub?'<span class="sub">'+esc(sub)+'</span>':'')+'</div></div>'+
+    (st==='now'?'<span class="go">Mulai</span>':'');
+  return st==='now'?'<button class="ses st-now" data-act="mulai" data-id="'+esc(s.id)+'">'+inner+'</button>':'<div class="ses st-'+st+'">'+inner+'</div>';
+}
+function vJadwal(){
+  var n=now(),today=tglWib(n),all=mine().sort(function(a,b){return startMs(a)-startMs(b)});
+  var past=all.filter(function(s){return s.tanggal<today}),cur=all.filter(function(s){return s.tanggal>=today});
+  var h='<div class="shell">'+schRow()+'<div class="prof"><div class="av" aria-hidden="true">'+esc(ini(ST.siswa.nama))+'</div>'+
+    '<div class="who"><b>'+esc(ST.siswa.nama)+'</b><span>Kelas '+esc(ST.siswa.kelas||'-')+' \u00b7 NISN '+esc(ST.siswa.nisn)+'</span></div>'+
+    '<button class="btn sm ghost" data-act="keluar">Keluar</button></div>'+
+    '<div class="clockrow"><span class="clk" id="clk">'+fmtJamDetik(n)+'</span><span class="muted small">WIB \u00b7 '+esc(ST.syncNote)+'</span></div>'+
+    '<h1 class="pg">Jadwal ujian</h1>';
+  if(ST.msg)h+='<div class="notice '+ST.msg.t+'" role="alert">'+esc(ST.msg.m)+'</div>';
+  if(Math.abs(ST.offset)>120000&&ST.syncNote==='jam server')h+='<div class="notice info small">Jam perangkat Anda berbeda sekitar '+Math.round(Math.abs(ST.offset)/60000)+' menit dari jam server. Waktu ujian mengikuti jam server.</div>';
+  if(ST.jadwalState==='fail')h+='<div class="notice bad">Jadwal belum bisa dimuat ('+esc(ST.jadwalErr)+'). <button class="btn sm" data-act="muat">Coba lagi</button></div>';
+  else if(ST.jadwalState==='stale')h+='<div class="notice warn small">Jadwal terbaru belum bisa dimuat. Yang tampil adalah jadwal terakhir yang berhasil dimuat. <button class="btn sm" data-act="muat">Muat ulang</button></div>';
+  if(ST.jadwalState!=='fail'){
+    if(!cur.length&&!past.length)h+='<div class="card muted">Belum ada jadwal ujian untuk kelas '+esc(ST.siswa.kelas||'Anda')+'.</div>';
+    else if(!cur.length)h+='<div class="card muted">Tidak ada jadwal ujian hari ini atau berikutnya.</div>';
+    var last='';
+    cur.forEach(function(s){
+      if(s.tanggal!==last){last=s.tanggal;h+='<div class="dayhead">'+esc(fmtTgl(s.tanggal))+(s.tanggal===today?' \u00b7 hari ini':'')+'</div>'}
+      h+=statCard(s,n);
+    });
+    if(past.length){
+      if(ST.showPast){h+='<div class="dayhead">Sudah lewat</div>'+past.map(function(s){return statCard(s,n)}).join('')}
+      else h+='<div style="margin-top:14px"><button class="btn sm" data-act="past">Tampilkan jadwal yang sudah lewat ('+past.length+')</button></div>';
+    }
+  }
+  h+='<div style="margin-top:18px"><button class="btn sm" data-act="muat">Muat ulang jadwal</button></div></div>';
+  return h;
+}
+function frameAttr(u){
+  if(/^demo:/.test(u))return 'srcdoc="'+esc('<body style="font:16px system-ui;padding:24px;line-height:1.5"><h2>Halaman soal contoh</h2><p>Di sini soal ujian yang sebenarnya tampil.</p><p>1. Berapa 7 + 8?</p><p>2. Sebutkan ibu kota Indonesia.</p></body>')+'"';
+  return 'src="'+esc(u)+'"';
+}
+function vUjian(){
+  var a=ST.aktif;
+  return '<div class="exam"><div class="bar"><div class="t"><b>'+esc(a.mapel)+'</b><span>'+esc(ST.siswa.nama)+' \u00b7 Kelas '+esc(ST.siswa.kelas||'-')+'</span></div>'+
+    '<div class="cd"><small>Sisa waktu</small><b id="cd">--:--:--</b></div>'+
+    '<button class="btn primary sm" id="fin" data-act="selesai" disabled>Selesai</button></div>'+
+    '<div class="hint" id="finh"></div>'+
+    '<iframe id="frm" title="Soal ujian" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-modals allow-downloads" referrerpolicy="no-referrer" '+frameAttr(a.url)+'></iframe>'+
+    '<div class="foot">'+(/^demo:/.test(a.url)?'Soal contoh':'<a href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">Soal tidak tampil? Buka di tab baru</a>')+'</div></div>';
+}
+function vAkhir(){
+  var habis=ST.akhir&&ST.akhir.why==='habis';
+  return '<div class="shell end">'+schRow()+'<div class="big'+(habis?' bad':'')+'">'+(habis?IC.habis:IC.done)+'</div>'+
+    '<h1>'+(habis?'Waktu ujian telah habis':'Ujian selesai')+'</h1>'+
+    '<p class="muted">'+esc(ST.akhir.mapel)+(ST.siswa?' \u00b7 '+esc(ST.siswa.nama):'')+'</p>'+
+    '<p>'+(habis?'Soal sudah ditutup.':'Terima kasih. Soal sudah ditutup.')+' Tekan tombol di bawah untuk menutup aplikasi.</p>'+
+    '<div class="stack"><button class="btn primary lg" data-act="tutup">Tutup aplikasi</button></div></div>';
+}
+function vTutup(){
+  return '<div class="shell end">'+schRow()+'<div class="big">'+IC.done+'</div><h1>Aplikasi ditutup</h1><p class="muted">Anda boleh menutup tab atau jendela ini.</p>'+
+    '<div class="stack"><button class="btn lg" data-act="masukLagi">Masuk lagi</button></div></div>';
+}
+function render(){
+  if(ST.view!=='login')stopScan();
+  var h='';
+  switch(ST.view){
+    case 'login':h=vLogin();break;
+    case 'confirm':h=vConfirm();break;
+    case 'jadwal':h=vJadwal();ST.sig=sig(now());break;
+    case 'ujian':h=vUjian();break;
+    case 'akhir':h=vAkhir();break;
+    case 'tutup':h=vTutup();break;
+    default:h='<div class="shell"><p class="muted">Memuat...</p></div>';
+  }
+  $('#app').innerHTML=h;
+  if(ST.view==='login'){updLogin();startScan();if(ST.siswaState!=='ok')loadSiswa()}
+  if(ST.view==='ujian')updExam(now());
+  renderDlg();
+}
+function sig(n){return mine().map(function(s){return s.id+status(s,n)}).join('|')+'#'+ST.sesi.length+ST.jadwalState+(ST.msg?ST.msg.m:'')}
+
+/* ---------- dialog ---------- */
+function renderDlg(){
+  var el=$('#dlg'),d=ST.dlg;
+  if(!d){el.innerHTML='';return}
+  if(d.type==='token'){
+    var s=sesiById(d.id);
+    el.innerHTML='<div class="mask"><form class="modal" id="tkForm"><h2>Masukkan token</h2><p class="muted">'+esc(s?s.mapel:'')+'. Minta token kepada pengawas ruang.</p>'+
+      '<input id="tkIn" class="txt tkin" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="12" aria-label="Token ujian">'+
+      '<div class="stack"><button class="btn primary lg" type="submit" id="tkGo">Buka soal</button><button class="btn lg" type="button" data-act="tkBatal">Batal</button></div></form></div>';
+    setTimeout(function(){var i=$('#tkIn');if(i)i.focus()},50);
+  }else if(d.type==='yakin'){
+    el.innerHTML='<div class="mask"><div class="modal" role="dialog" aria-modal="true"><h2>Yakin sudah selesai?</h2><p class="muted">Setelah menekan Ya, soal ditutup dan tidak bisa dibuka lagi.</p>'+
+      '<div class="stack"><button class="btn primary lg" data-act="yaSelesai">Ya, selesai</button><button class="btn lg" data-act="kembali">Kembali ke soal</button></div></div></div>';
+  }
+}
+var toastT;
+function toast(m){var e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){e.hidden=true},2600)}
+function flash(t,m){ST.msg={t:t,m:m};render();clearTimeout(flash.w);flash.w=setTimeout(function(){ST.msg=null;if(ST.view==='jadwal')render()},9000)}
+
+/* ---------- alur ---------- */
+function mulaiToken(id){
+  var s=sesiById(id);if(!s)return;
+  if(status(s,now())!=='now'){flash('warn','Ujian ini belum bisa dikerjakan.');return}
+  ST.dlg={type:'token',id:id};renderDlg();
+}
+function submitToken(){
+  var d=ST.dlg;if(!d||d.type!=='token'||d.busy)return;
+  var s=sesiById(d.id),tok=normTok($('#tkIn').value);
+  if(!s){ST.dlg=null;renderDlg();return}
+  if(tok.length<4){toast('Isi token dari pengawas');return}
+  if(!s.soal){ST.dlg=null;renderDlg();flash('warn','Soal belum tersedia. Hubungi pengawas ruang.');return}
+  d.busy=true;var b=$('#tkGo');if(b){b.disabled=true;b.textContent='Memeriksa...'}
+  openLink(tok,s.id,s.soal).then(function(url){
+    if(!soalOk(url))throw new Error('tautan');
+    if(status(s,now())!=='now'){ST.dlg=null;renderDlg();flash('warn','Waktu ujian ini sudah berakhir.');return}
+    ST.dlg=null;mulaiUjian(s,url);
+  },function(){
+    ST.dlg=null;renderDlg();flash('bad','Token salah. Minta token yang benar kepada pengawas ruang, lalu pilih ujian lagi.');
+  });
+}
+function mulaiUjian(s,url){
+  ST.aktif={id:s.id,url:url,mapel:s.mapel,end:endMs(s)};
+  sset(AK,ST.aktif);ST.view='ujian';render();
+}
+function updExam(n){
+  var a=ST.aktif;if(!a)return;
+  var rem=a.end-n;
+  if(rem<=0){selesaiUjian('habis');return}
+  var cd=$('#cd');if(cd){cd.textContent=fmtHMS(rem);var w=cd.parentNode;if(w)w.className='cd'+(rem<=300000?' bad':(rem<=C.selesaiMenit*60000?' warn':''))}
+  var can=rem<=C.selesaiMenit*60000,f=$('#fin');
+  if(f&&f.disabled===can)f.disabled=!can;
+  var h=$('#finh');
+  if(h)h.textContent=can?'Tekan Selesai bila Anda sudah selesai mengerjakan.':'Tombol Selesai aktif pukul '+fmtJam(a.end-C.selesaiMenit*60000)+', '+C.selesaiMenit+' menit sebelum waktu berakhir.';
+}
+function selesaiUjian(why){
+  var a=ST.aktif;if(!a||!ST.siswa)return;
+  setDone(ST.siswa.nisn,a.id);
+  ST.akhir={why:why,mapel:a.mapel};ST.aktif=null;sset(AK,null);ST.dlg=null;ST.view='akhir';render();
+}
+function logout(){ST.siswa=null;ST.pending=null;ST.aktif=null;ST.msg=null;sset(SK,null);sset(AK,null)}
+var A={
+  scanStart:function(){startScan()},
+  siswaUlang:function(){loadSiswa()},
+  lanjut:function(){ST.siswa=ST.pending;ST.pending=null;sset(SK,ST.siswa);ST.view='jadwal';ST.showPast=false;render();loadJadwal().then(function(){if(ST.view==='jadwal')render()})},
+  ulang:function(){ST.pending=null;ST.view='login';render()},
+  keluar:function(){logout();ST.view='login';render()},
+  muat:function(){loadJadwal().then(function(){if(ST.view==='jadwal')render();toast(ST.jadwalState==='ok'?'Jadwal dimuat ulang':'Jadwal belum bisa dimuat')})},
+  past:function(){ST.showPast=true;render()},
+  mulai:function(el){mulaiToken(el.dataset.id)},
+  tkBatal:function(){ST.dlg=null;renderDlg()},
+  selesai:function(){var a=ST.aktif;if(!a||a.end-now()>C.selesaiMenit*60000)return;ST.dlg={type:'yakin'};renderDlg()},
+  kembali:function(){ST.dlg=null;renderDlg()},
+  yaSelesai:function(){selesaiUjian('selesai')},
+  tutup:function(){logout();try{window.close()}catch(e){}setTimeout(function(){ST.view='tutup';render()},300)},
+  masukLagi:function(){ST.view='login';render()}
+};
+document.addEventListener('click',function(e){
+  var el=e.target.closest('[data-act]');if(!el||el.disabled)return;
+  var f=A[el.dataset.act];if(f)f(el);
+});
+document.addEventListener('submit',function(e){
+  if(e.target.id==='mform'){e.preventDefault();var v=nisnFrom($('#nisnIn').value);if(v)onScanned(v,false)}
+  else if(e.target.id==='tkForm'){e.preventDefault();submitToken()}
+});
+document.addEventListener('input',function(e){if(e.target.id==='tkIn'){var p=e.target.selectionStart;e.target.value=e.target.value.toUpperCase();try{e.target.setSelectionRange(p,p)}catch(x){}}});
+
+/* ---------- jam ---------- */
+setInterval(function(){
+  var n=now();ST.ticks++;
+  if(ST.view==='jadwal'){
+    var c=$('#clk');if(c)c.textContent=fmtJamDetik(n);
+    if(!ST.dlg&&sig(n)!==ST.sig)render();
+    if(ST.ticks%120===0)loadJadwal().then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()});
+  }else if(ST.view==='ujian')updExam(n);
+},1000);
+
+/* ---------- mulai ---------- */
+function init(){
+  var sw=sget(SK),ak=sget(AK);
+  if(sw&&sw.nisn){
+    ST.siswa=sw;ST.view='jadwal';render();
+    loadJadwal().then(function(){
+      if(ak&&ak.id&&ak.url&&soalOk(ak.url)){
+        if(ak.end-now()>0&&!doneAt(sw.nisn,ak.id)){ST.aktif=ak;ST.view='ujian';render();return}
+        if(!doneAt(sw.nisn,ak.id)){ST.aktif=ak;selesaiUjian('habis');return}
+        sset(AK,null);
+      }
+      if(ST.view==='jadwal')render();
+    });
+  }else{ST.view='login';render();loadJadwal()}
+}
+init();
+})();
+</script>
+
+</body>
+</html>
