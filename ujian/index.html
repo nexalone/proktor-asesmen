@@ -395,6 +395,7 @@ function tickScan(){
     p.then(function(txt){scan.busy=false;if(txt)onScanned(txt,true);else scan.t=setTimeout(tickScan,120)},function(){scan.busy=false;scan.t=setTimeout(tickScan,250)});
   }else scan.t=setTimeout(tickScan,150);
 }
+function hostApi(){try{return new URL(C.apiUrl).host}catch(e){return String(C.apiUrl)}}
 function cariApi(nisn){
   var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){if(ctl)ctl.abort()},10000);
   return fetch(String(C.apiUrl).replace(/\/+$/,'')+'/api/ujianMasuk',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({nisn:nisn}),cache:'no-store',signal:ctl?ctl.signal:undefined})
@@ -413,7 +414,7 @@ function onScanned(txt,fromCam){
       ST.cari=false;stopScan();ST.pending=rec;ST.view='confirm';render();
     },function(e){
       ST.cari=false;
-      var tak=e&&e.kode===404,msg=tak?'NISN '+nisn+' tidak terdaftar. Periksa kartu ujian Anda.':(e&&e.kode?e.message:'Server data siswa tidak terjangkau. Periksa internet lalu coba lagi.');
+      var tak=e&&e.kode===404,msg=tak?'NISN '+nisn+' tidak terdaftar. Periksa kartu ujian Anda.':(e&&e.kode?e.message:'Server data siswa tidak terjangkau ('+hostApi()+'). Periksa internet dan alamat apiUrl, lalu coba lagi.');
       setScanMsg(msg,'bad');if(fromCam){scan.hold=Date.now()+2500;scan.t=setTimeout(tickScan,300)}
     });
     return;
