@@ -310,7 +310,7 @@ function loadJadwal(){
     p=fetch(u,{cache:'no-store'}).then(function(r){
       if(!r.ok)throw new Error('HTTP '+r.status);
       var t1=Date.now(),d=r.headers.get('Date'),age=parseInt(r.headers.get('Age'),10)||0,off=0,srv=false;
-      if(d){var sv=Date.parse(d);if(!isNaN(sv)){off=sv+age*1000-Math.round((t0+t1)/2);srv=true}}
+      if(d){var sv=Date.parse(d);if(!isNaN(sv)){off=sv-Math.round((t0+t1)/2);srv=true}}
       return r.json().then(function(o){return {o:o,offset:off,srv:srv}});
     });
   }
@@ -319,11 +319,20 @@ function loadJadwal(){
     ST.sesi=o.sessions.filter(function(s){return s&&s.id&&s.mapel&&/^\d{4}-\d{2}-\d{2}$/.test(s.tanggal)&&/^\d{1,2}:\d{2}$/.test(s.mulai)&&/^\d{1,2}:\d{2}$/.test(s.selesai)});
     ST.sesi.forEach(function(s){s.mulai=pad2(s.mulai);s.selesai=pad2(s.selesai);s.kelas=normKelas(s.kelas)});
     ST.offset=r.offset;
-    ST.syncNote=r.srv?'jam server':'jam perangkat';
+    ST.syncNote=r.srv?'jam server':'jam perangkat';ST.updated=o.updated||'';
     ST.jadwalState='ok';ST.jadwalErr='';
   }).catch(function(e){
     ST.jadwalState=ST.sesi.length?'stale':'fail';ST.jadwalErr=String(e&&e.message||e);
-  });
+  }).then(function(){return syncWaktu()});
+}
+function syncWaktu(){
+  if(!modeApi()||/GANTI/.test(C.apiUrl))return Promise.resolve();
+  var t0=Date.now(),ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){if(ctl)ctl.abort()},8000);
+  return fetch(String(C.apiUrl).replace(/\/+$/,'')+'/api/waktu',{method:'POST',headers:{'Content-Type':'text/plain'},body:'{}',cache:'no-store',signal:ctl?ctl.signal:undefined})
+    .then(function(r){return r.json()}).then(function(j){
+      clearTimeout(to);var t1=Date.now();
+      if(j&&typeof j.t==='number'){ST.offset=j.t-Math.round((t0+t1)/2);ST.syncNote='jam server';ST.waktuOk=true}
+    }).catch(function(){clearTimeout(to)});
 }
 function pad2(t){var p=String(t).split(':');return pad(p[0])+':'+p[1]}
 
@@ -478,7 +487,13 @@ function vJadwal(){
   if(ST.jadwalState==='fail')h+='<div class="notice bad">Jadwal belum bisa dimuat ('+esc(ST.jadwalErr)+'). <button class="btn sm" data-act="muat">Coba lagi</button></div>';
   else if(ST.jadwalState==='stale')h+='<div class="notice warn small">Jadwal terbaru belum bisa dimuat. Yang tampil adalah jadwal terakhir yang berhasil dimuat. <button class="btn sm" data-act="muat">Muat ulang</button></div>';
   if(ST.jadwalState!=='fail'){
-    if(!cur.length&&!past.length)h+='<div class="card muted">Belum ada jadwal ujian untuk kelas '+esc(ST.siswa.kelas||'Anda')+'.</div>';
+    if(!cur.length&&!past.length){
+      var kls={};ST.sesi.forEach(function(x){kls[x.kelas||'semua kelas']=1});
+      h+='<div class="card muted">'+(!ST.sesi.length
+        ?'Berkas jadwal di GitHub masih kosong. Proktor perlu mengunggah <b>jadwal-ujian.json</b> terbaru dari aplikasi proktor.'
+        :'Jadwal berisi '+ST.sesi.length+' sesi, tetapi tidak ada untuk kelas '+esc(ST.siswa.kelas||'Anda')+'. Kelas di jadwal: '+esc(Object.keys(kls).join(', '))+'.')
+        +'</div>';
+    }
     else if(!cur.length)h+='<div class="card muted">Tidak ada jadwal ujian hari ini atau berikutnya.</div>';
     var last='';
     cur.forEach(function(s){
@@ -577,7 +592,14 @@ function submitToken(){
     ST.dlg=null;renderDlg();flash('bad','Token salah. Minta token yang benar kepada pengawas ruang, lalu pilih ujian lagi.');
   });
 }
+// Mengisi identitas siswa ke tautan soal (mis. Google Form isian awal): {NISN}, {NAMA}, {KELAS}
+function isiIdentitas(url){
+  var sw=ST.siswa;if(!sw||/^demo:/.test(url))return url;
+  var v={NISN:sw.nisn,NAMA:sw.nama,KELAS:sw.kelas||''};
+  return String(url).replace(/(?:\{|%7B)(NISN|NAMA|KELAS)(?:\}|%7D)/gi,function(m,k){return encodeURIComponent(v[k.toUpperCase()])});
+}
 function mulaiUjian(s,url){
+  url=isiIdentitas(url);
   ST.aktif={id:s.id,url:url,mapel:s.mapel,end:endMs(s)};
   sset(AK,ST.aktif);ST.view='ujian';render();
 }

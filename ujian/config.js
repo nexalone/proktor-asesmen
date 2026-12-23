@@ -6,7 +6,7 @@ window.UJIAN = {
   logo: 'logo.png',
   // Alamat Cloudflare Worker absensi (tanpa garis miring di akhir). Data siswa dicari satu per satu
   // lewat worker, jadi berkas siswa.csv tidak perlu dipublikasikan.
-  apiUrl: 'https://absensi.sis-smpn1xwd.workers.dev',
+  apiUrl: 'https://GANTI-DENGAN-ALAMAT-WORKER.workers.dev',
   // Cadangan tanpa worker: baca berkas siswa.csv langsung. Hanya dipakai bila apiUrl dikosongkan.
   // siswaUrl: '../data/siswa.csv',
   // Jadwal dari aplikasi proktor asesmen (repositori publik).
