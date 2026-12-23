@@ -505,8 +505,13 @@ function vJadwal(){
       else h+='<div style="margin-top:14px"><button class="btn sm" data-act="past">Tampilkan jadwal yang sudah lewat ('+past.length+')</button></div>';
     }
   }
-  h+='<div style="margin-top:18px"><button class="btn sm" data-act="muat">Muat ulang jadwal</button></div></div>';
-  return h;
+  h+='<div style="margin-top:18px"><button class="btn sm" data-act="muat">Muat ulang jadwal</button></div>';
+  if(!C.demo){
+    var u=String(C.jadwalUrl||'').replace(/^https?:\/\//,'');
+    h+='<p class="muted small" style="margin:14px 0 0;overflow-wrap:anywhere">Sumber jadwal: '+esc(u)+'<br>'+(ST.jadwalState==='ok'||ST.jadwalState==='stale'
+      ?ST.sesi.length+' sesi'+(ST.updated?' \u00b7 diperbarui '+esc(String(ST.updated).replace('T',' ').slice(0,16)):' \u00b7 belum ada tanggal pembaruan'):'belum terbaca')+'</p>';
+  }
+  return h+'</div>';
 }
 function frameAttr(u){
   if(/^demo:/.test(u))return 'srcdoc="'+esc('<body style="font:16px system-ui;padding:24px;line-height:1.5"><h2>Halaman soal contoh</h2><p>Di sini soal ujian yang sebenarnya tampil.</p><p>1. Berapa 7 + 8?</p><p>2. Sebutkan ibu kota Indonesia.</p></body>')+'"';
