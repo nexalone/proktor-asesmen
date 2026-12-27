@@ -153,7 +153,7 @@ function seed(){
 function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.sessions){o.sessions.forEach(function(s){s.kelas=normKelas(s.kelas);delete s.ruang});return o}}}catch(e){}return null}
 var S=load()||seed();
 function save(keep){if(!keep){S.updated=new Date().toISOString()}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-var ui={konflik:false,pullOk:false,tab:'ringkasan',form:null,q:'',kelas:'',presSesi:'',big:null,confirmDel:null,loadMsg:null,dlg:null,busy:false,showAll:false};
+var ui={urlBad:false,konflik:false,pullOk:false,tab:'ringkasan',form:null,q:'',kelas:'',presSesi:'',big:null,confirmDel:null,loadMsg:null,dlg:null,busy:false,showAll:false};
 
 /* ---------- jadwal untuk browser asesmen & menu aplikasi ---------- */
 var APPS=[];
@@ -192,7 +192,7 @@ function syUrl(){return String(SY.url||ui.apiAuto||window.PROKTOR_API||'').repla
 function apiDetect(){
   return fetch('ujian/config.js',{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(tx){
     var m=/^\s*apiUrl\s*:\s*['"]([^'"]+)['"]/m.exec(tx);
-    if(m&&/^https:\/\//.test(m[1])&&!/GANTI/.test(m[1]))ui.apiAuto=m[1];
+    if(m&&/^https:\/\//.test(m[1])&&!/GANTI|github\.io/.test(m[1]))ui.apiAuto=m[1];
   }).catch(function(){}).then(function(){ui.apiTried=true;var e=$('#syUrlRow');if(e)e.hidden=!!syUrl()});
 }
 function syShow(){var e=$('#syMsg');if(e)e.textContent=ui.syncMsg||'';var k=$('#syForce');if(k)k.hidden=!ui.konflik}
@@ -209,7 +209,16 @@ function decState(pw,w){
     return crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(w.i),additionalData:new TextEncoder().encode('proktor-data')},key,ub64(w.c))
   }).then(function(pt){return JSON.parse(new TextDecoder().decode(pt))});
 }
-function syErr(e){return /Failed to fetch|NetworkError|Load failed/i.test(String(e&&e.message))?'Worker tidak terjangkau atau alamat salah':e.message}
+function syHost(){try{return new URL(syUrl()).host}catch(e){return syUrl()}}
+function syErr(e){
+  var m=String(e&&e.message);
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m)||e.status===405||e.status===404&&!/Aksi tidak dikenal|NISN/.test(m)){
+    ui.urlBad=true;var r=$('#syUrlRow');if(r)r.hidden=false;
+    return 'alamat Worker ujian tidak benar ('+syHost()+'). Isi kolom Alamat Worker ujian dengan alamat berakhiran workers.dev, bukan alamat github.io.';
+  }
+  if(/Aksi tidak dikenal/.test(m))return 'Worker ujian belum diperbarui. Ganti kodenya dengan worker-ujian.js terbaru lalu Deploy.';
+  return m;
+}
 function syPost(aksi,body){
   return fetch(syUrl()+'/api/'+aksi,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){
     return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var e=new Error(j.galat||('Server menolak ('+r.status+')'));e.status=r.status;throw e}return j})});
@@ -218,7 +227,7 @@ function syInput(){
   if(!syUrl()){ui.syncMsg='Isi alamat Worker ujian dulu.';syShow();return null}
   var pw=$('#syKey')?$('#syKey').value.trim():'';
   if(!pw){ui.syncMsg='Masukkan kunci proktor dulu.';syShow();return null}
-  if($('#syUrl')&&$('#syUrl').value.trim()){SY.url=$('#syUrl').value.trim();try{localStorage.setItem(SYK,JSON.stringify({url:SY.url}))}catch(e){}}
+  if($('#syUrl')&&$('#syUrl').value.trim()){SY.url=$('#syUrl').value.trim().replace(/\/+$/,'');try{localStorage.setItem(SYK,JSON.stringify({url:SY.url}))}catch(e){}}
   return pw;
 }
 /* Setiap unggahan wajib memakai kunci proktor. Kunci tidak disimpan di perangkat. */
@@ -431,7 +440,7 @@ function renderOverlay(){
     var ex=ui.exportTxt;
     d2.innerHTML='<div class="panel"><h2>Unggah jadwal ke GitHub</h2>'+
       '<p class="muted small" style="margin-top:0">Setiap unggahan wajib memakai kunci proktor. Kunci tidak disimpan di perangkat ini, jadi dimasukkan setiap kali. Siswa melihat jadwal terbaru sekitar 1 menit kemudian.</p>'+
-      '<label class="fld" id="syUrlRow"'+(syUrl()||!ui.apiTried?' hidden':'')+'>Alamat Worker ujian<input type="text" id="syUrl" autocomplete="off" value="'+esc(SY.url||'')+'" placeholder="https://ujian.NAMA.workers.dev"></label>'+
+      '<label class="fld" id="syUrlRow"'+(!ui.urlBad&&(syUrl()||!ui.apiTried)?' hidden':'')+'>Alamat Worker ujian<input type="text" id="syUrl" autocomplete="off" value="'+esc(syUrl())+'" placeholder="https://ujian.NAMA.workers.dev"></label>'+
       '<label class="fld">Kunci proktor<input type="password" id="syKey" autocomplete="off" value="" placeholder="Kunci proktor"></label>'+
       '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="sySave">UNGGAH KE GITHUB</button><button class="btn" data-act="syPull">Ambil dari GitHub</button><span style="flex:1"></span><button class="btn" data-act="closeDlg">Tutup</button></div>'+
       '<div class="row" style="margin-top:8px"><button class="btn sm" id="syForce" data-act="syForce"'+(ui.konflik?'':' hidden')+'>Timpa data GitHub dengan data perangkat ini</button></div>'+
