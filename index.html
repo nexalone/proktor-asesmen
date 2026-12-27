@@ -127,8 +127,8 @@ details.loader summary{cursor:pointer;font-weight:600;padding:2px 0}
 (function(){
 'use strict';
 var KEY='proktor-asesmen.v1';
-var SYK='proktor-asesmen.sync',SY={url:''};
-try{var _sy=JSON.parse(localStorage.getItem(SYK)||'{}');SY.url=String(_sy.url||'');if('kunci' in _sy||'auto' in _sy)localStorage.setItem(SYK,JSON.stringify({url:SY.url}))}catch(e){}
+var SYK='proktor-asesmen.sync',SY={url:'',kunci:''};
+try{var _sy=JSON.parse(localStorage.getItem(SYK)||'{}');SY.url=String(_sy.url||'');SY.kunci=String(_sy.kunci||'')}catch(e){}
 var $=function(s,r){return (r||document).querySelector(s)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var pad=function(n){return String(n).padStart(2,'0')};
@@ -152,8 +152,21 @@ function seed(){
 }
 function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.sessions){o.sessions.forEach(function(s){s.kelas=normKelas(s.kelas);delete s.ruang});return o}}}catch(e){}return null}
 var S=load()||seed();
-function save(keep){if(!keep){S.updated=new Date().toISOString()}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-var ui={urlBad:false,konflik:false,pullOk:false,tab:'ringkasan',form:null,q:'',kelas:'',presSesi:'',big:null,confirmDel:null,loadMsg:null,dlg:null,busy:false,showAll:false};
+/* Setiap jadwal mencatat waktu ubah terakhir (m). Jadwal yang dihapus dicatat di S.del. Dua perangkat digabung per jadwal: yang terbaru menang. */
+function sigOf(x){return JSON.stringify([x.mapel,x.kelas,x.tanggal,x.mulai,x.selesai,x.linkSoal,x.linkHasil,x.token,!!x.tokenAktif,!!x.sample])}
+function stamp(now){
+  now=now||new Date().toISOString();var ids={};S.del=S.del||{};
+  S.sessions.forEach(function(x){ids[x.id]=1;var g=sigOf(x);if(!x.m||x._sig!==g){x.m=now;x._sig=g}});
+  (S.prev||Object.keys(ids)).forEach(function(id){if(!ids[id]&&!S.del[id])S.del[id]=now});
+  S.prev=Object.keys(ids);
+}
+function save(keep){
+  if(!keep){S.updated=new Date().toISOString();stamp(S.updated);scheduleSync()}
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
+function ensureM(){if(S.sessions.some(function(x){return !x.m})||!S.prev){stamp(S.updated||new Date().toISOString());try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}}
+ensureM();
+var ui={urlBad:false,sy:{s:'nokey'},bentrok:null,tab:'ringkasan',form:null,q:'',kelas:'',presSesi:'',big:null,confirmDel:null,loadMsg:null,dlg:null,busy:false,showAll:false};
 
 /* ---------- jadwal untuk browser asesmen & menu aplikasi ---------- */
 var APPS=[];
@@ -195,8 +208,39 @@ function apiDetect(){
     if(m&&/^https:\/\//.test(m[1])&&!/GANTI|github\.io/.test(m[1]))ui.apiAuto=m[1];
   }).catch(function(){}).then(function(){ui.apiTried=true;var e=$('#syUrlRow');if(e)e.hidden=!!syUrl()});
 }
-function syShow(){var e=$('#syMsg');if(e)e.textContent=ui.syncMsg||'';var k=$('#syForce');if(k)k.hidden=!ui.konflik}
-/* Data lengkap proktor (token dan tautan soal) dienkripsi di peramban dengan kunci proktor sebelum dikirim. Worker dan GitHub hanya menyimpan teks acak. */
+function syReady(){return !!(syUrl()&&SY.kunci)}
+function setSy(st,msg){ui.sy={s:st,msg:msg||'',t:new Date()};syShow()}
+function syShow(){
+  var e=$('#syMsg');if(e)e.textContent=syText();
+  var ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+  if(!ui.form&&!ui.dlg&&!typing)render();
+}
+function jam(d){return d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}
+function syText(){
+  var y=ui.sy||{};
+  if(y.s==='busy')return 'Menyinkronkan dengan GitHub...';
+  if(y.s==='ok')return 'Tersinkron dengan GitHub pukul '+jam(y.t)+'.';
+  if(y.s==='bentrok')return 'Jadwal tidak diunggah karena bentrok. Perbaiki dulu jadwal yang bentrok.';
+  if(y.s==='err')return 'Gagal menyinkronkan: '+y.msg;
+  return 'Belum tersambung. Masukkan kunci proktor satu kali di perangkat ini.';
+}
+function syHost(){try{return new URL(syUrl()).host}catch(e){return syUrl()}}
+function syErr(e){
+  var m=String(e&&e.message);
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m)||e.status===405||e.status===404&&!/Aksi tidak dikenal/.test(m)){
+    if(!navigator.onLine)return 'tidak ada koneksi internet.';
+    ui.urlBad=true;var r=$('#syUrlRow');if(r)r.hidden=false;
+    return 'alamat Worker ujian tidak benar atau tidak terjangkau ('+syHost()+'). Isi alamat Worker ujian yang berakhiran workers.dev, bukan alamat github.io.';
+  }
+  if(/Aksi tidak dikenal/.test(m))return 'Worker ujian belum diperbarui. Ganti kodenya dengan worker-ujian.js terbaru lalu Deploy.';
+  return m;
+}
+function syPost(aksi,body){
+  return fetch(syUrl()+'/api/'+aksi,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){
+    return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var e=new Error(j.galat||('Server menolak ('+r.status+')'));e.status=r.status;throw e}return j})});
+}
+function syStore(){try{localStorage.setItem(SYK,JSON.stringify({url:SY.url,kunci:SY.kunci}))}catch(e){}}
+/* Data lengkap proktor (token dan tautan soal) dienkripsi di peramban dengan kunci proktor. Worker dan GitHub hanya menyimpan teks acak. */
 function encState(pw){
   var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iter=200000;
   return deriveKey(pw,salt,iter).then(function(key){
@@ -209,70 +253,73 @@ function decState(pw,w){
     return crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(w.i),additionalData:new TextEncoder().encode('proktor-data')},key,ub64(w.c))
   }).then(function(pt){return JSON.parse(new TextDecoder().decode(pt))});
 }
-function syHost(){try{return new URL(syUrl()).host}catch(e){return syUrl()}}
-function syErr(e){
-  var m=String(e&&e.message);
-  if(/Failed to fetch|NetworkError|Load failed/i.test(m)||e.status===405||e.status===404&&!/Aksi tidak dikenal|NISN/.test(m)){
-    ui.urlBad=true;var r=$('#syUrlRow');if(r)r.hidden=false;
-    return 'alamat Worker ujian tidak benar ('+syHost()+'). Isi kolom Alamat Worker ujian dengan alamat berakhiran workers.dev, bukan alamat github.io.';
+/* ---- gabung data dua perangkat ---- */
+function canon(st){
+  var l=(st.sessions||[]).filter(function(x){return !x.sample}).map(function(x){return [x.id,x.mapel,x.kelas,x.tanggal,x.mulai,x.selesai,x.linkSoal||'',x.linkHasil||'',x.token,!!x.tokenAktif,x.m||'']}).sort(function(a,b){return a[0]<b[0]?-1:1});
+  var d=Object.keys(st.del||{}).sort().map(function(k){return [k,st.del[k]]});
+  return JSON.stringify([l,d]);
+}
+function mergeInto(R){
+  var map={},del={},cut=new Date(Date.now()-60*864e5).toISOString();
+  [R.del||{},S.del||{}].forEach(function(o){Object.keys(o).forEach(function(id){if(o[id]>cut&&(!del[id]||del[id]<o[id]))del[id]=o[id]})});
+  function put(x){if(x.sample)return;var c=map[x.id];if(!c||(x.m||'')>(c.m||''))map[x.id]=x}
+  (R.sessions||[]).forEach(function(x){x.kelas=normKelas(x.kelas);put(x)});S.sessions.forEach(put);
+  var out=[];Object.keys(map).forEach(function(id){var x=map[id];if(del[id]&&del[id]>=(x.m||''))return;out.push(x)});
+  if(!out.length)out=S.sessions.filter(function(x){return x.sample});
+  S.sessions=out;S.del=del;S.prev=out.map(function(x){return x.id});
+  var u=[R.updated||'',S.updated||''].sort().pop();S.updated=u||new Date().toISOString();
+}
+/* ---- bentrok kelas dan waktu ---- */
+function kelasToks(k){return String(k||'').split(/[,;]/).map(normKelas).filter(Boolean)}
+function kelasBentrok(a,b){
+  var A=kelasToks(a),B=kelasToks(b);
+  return A.some(function(x){return B.some(function(y){
+    return x===y||(/^\d+$/.test(x)&&new RegExp('^'+x+'[A-Z]').test(y))||(/^\d+$/.test(y)&&new RegExp('^'+y+'[A-Z]').test(x))})});
+}
+function cariBentrok(){
+  var l=S.sessions.filter(function(x){return !x.sample}),out=[];
+  for(var i=0;i<l.length;i++)for(var j=i+1;j<l.length;j++){
+    var a=l[i],b=l[j];
+    if(a.tanggal===b.tanggal&&a.mulai<b.selesai&&b.mulai<a.selesai&&kelasBentrok(a.kelas,b.kelas))
+      out.push(a.mapel+' ('+a.kelas+', '+a.mulai+'-'+a.selesai+') dengan '+b.mapel+' ('+b.kelas+', '+b.mulai+'-'+b.selesai+') pada '+fmtDate(a.tanggal));
   }
-  if(/Aksi tidak dikenal/.test(m))return 'Worker ujian belum diperbarui. Ganti kodenya dengan worker-ujian.js terbaru lalu Deploy.';
-  return m;
+  return out;
 }
-function syPost(aksi,body){
-  return fetch(syUrl()+'/api/'+aksi,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){
-    return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var e=new Error(j.galat||('Server menolak ('+r.status+')'));e.status=r.status;throw e}return j})});
-}
-function syInput(){
-  if(!syUrl()){ui.syncMsg='Isi alamat Worker ujian dulu.';syShow();return null}
-  var pw=$('#syKey')?$('#syKey').value.trim():'';
-  if(!pw){ui.syncMsg='Masukkan kunci proktor dulu.';syShow();return null}
-  if($('#syUrl')&&$('#syUrl').value.trim()){SY.url=$('#syUrl').value.trim().replace(/\/+$/,'');try{localStorage.setItem(SYK,JSON.stringify({url:SY.url}))}catch(e){}}
-  return pw;
-}
-/* Setiap unggahan wajib memakai kunci proktor. Kunci tidak disimpan di perangkat. */
-function syncNow(paksa){
-  var pw=syInput();if(!pw)return Promise.resolve();
-  if(ui.syncBusy)return Promise.resolve();
-  ui.syncBusy=true;ui.konflik=false;ui.syncMsg='Mengirim ke GitHub...';syShow();
-  var upd=S.updated;
-  return Promise.all([buildRepo(),encState(pw)]).then(function(r){
-    return syPost('jadwalTerbit',{kunci:pw,isi:r[0],data:r[1],dasar:S.rev||0,paksa:!!paksa})
-  }).then(function(j){
-    ui.repoUpdated=upd;S.rev=j.rev;save(true);
-    ui.syncMsg='Terkirim ke GitHub pukul '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'. Siswa melihatnya sekitar 1 menit lagi. Perangkat lain bisa mengambil data ini lewat Ambil dari GitHub.';
-    toast('Jadwal terkirim ke GitHub');
+/* ---- sinkron otomatis ---- */
+function scheduleSync(){clearTimeout(ui.syncT);if(!syReady())return;ui.syncT=setTimeout(function(){syncAuto()},2000)}
+function syncAuto(){
+  if(!syReady()){ui.sy={s:'nokey'};syShow();return Promise.resolve()}
+  if(ui.syncBusy){ui.syncAgain=true;return Promise.resolve()}
+  ui.syncBusy=true;var tries=0,before=canon(S);
+  if(ui.sy.s!=='ok')setSy('busy');
+  function once(){
+    return syPost('proktorAmbil',{kunci:SY.kunci}).then(function(j){
+      var p=j.kosong?Promise.resolve(null):decState(SY.kunci,j.data).then(function(o){S.rev=j.data.rev;return o},function(){throw new Error('Data di GitHub tidak bisa dibuka dengan kunci ini. Pakai kunci yang sama dengan perangkat utama.')});
+      return p.then(function(R){
+        if(R)mergeInto(R);
+        save(true);
+        var real=S.sessions.some(function(x){return !x.sample});
+        if(!real||(R&&canon(S)===canon(R))){ui.bentrok=null;return}
+        var bt=cariBentrok();
+        if(bt.length){ui.bentrok=bt;return 'bentrok'}
+        ui.bentrok=null;
+        return Promise.all([buildRepo(),encState(SY.kunci)]).then(function(r){
+          return syPost('jadwalTerbit',{kunci:SY.kunci,isi:r[0],data:r[1],dasar:S.rev||0})
+        }).then(function(j2){S.rev=j2.rev;save(true)},function(e){if(e.status===409&&tries++<2)return once();throw e});
+      });
+    });
+  }
+  return once().then(function(r){
+    setSy(r==='bentrok'?'bentrok':'ok');
+    if(canon(S)!==before&&!ui.form)render();
   },function(e){
-    if(e.status===409)ui.konflik=true;
-    ui.syncMsg='Gagal mengirim: '+syErr(e);toast('Gagal mengirim ke GitHub');
-  }).then(function(){ui.syncBusy=false;syShow()});
-}
-function pullNow(){
-  var pw=syInput();if(!pw)return Promise.resolve();
-  if(ui.syncBusy)return Promise.resolve();
-  var lokal=S.sessions.some(function(s){return !s.sample})&&dirty();
-  if(lokal&&!ui.pullOk){ui.pullOk=true;ui.syncMsg='Perubahan di perangkat ini yang belum diunggah akan diganti. Tekan Ambil dari GitHub sekali lagi untuk melanjutkan.';syShow();return Promise.resolve()}
-  ui.pullOk=false;ui.syncBusy=true;ui.konflik=false;ui.syncMsg='Mengambil dari GitHub...';syShow();
-  return syPost('proktorAmbil',{kunci:pw}).then(function(j){
-    if(j.kosong)throw new Error('Belum ada data di GitHub. Unggah dulu dari perangkat utama.');
-    return decState(pw,j.data).then(function(o){
-      if(!o||!Array.isArray(o.sessions))throw new Error('Data di GitHub tidak dikenali.');
-      o.sessions.forEach(function(s){s.kelas=normKelas(s.kelas)});
-      o.rev=j.data.rev;S=o;ui.repoUpdated=S.updated||'';save(true);
-      ui.syncMsg='Data dari GitHub sudah dimuat ('+o.sessions.length+' jadwal).';toast('Data dimuat dari GitHub');
-    },function(){throw new Error('Data tidak bisa dibuka dengan kunci ini. Pakai kunci yang sama dengan saat mengunggah.')});
-  }).catch(function(e){ui.syncMsg='Gagal mengambil: '+syErr(e)}).then(function(){ui.syncBusy=false;syShow();render()});
-}
-function dirty(){
-  if(ui.repoUpdated===undefined)return false;
-  if(!S.sessions.some(function(s){return !s.sample}))return false;
-  return (S.updated||'')!==(ui.repoUpdated||'');
+    if(e.status===403){SY.kunci='';syStore();ui.sy={s:'nokey'};ui.syNote='Kunci proktor salah.';syShow();return}
+    setSy('err',syErr(e));
+  }).then(function(){ui.syncBusy=false;if(ui.syncAgain){ui.syncAgain=false;scheduleSync()}});
 }
 function loadExternal(){
   if(Array.isArray(window.APLIKASI))APPS=window.APLIKASI.filter(function(x){return x&&x.nama&&x.url&&!/^\s*(javascript|data):/i.test(x.url)});
-  apiDetect();
-  fetchFirst('data/jadwal-ujian.json').then(function(tx){var o=JSON.parse(tx);ui.repoUpdated=(o&&o.updated)||''},function(){ui.repoUpdated=null})
-    .then(function(){if(!ui.form&&!ui.dlg)render()});
+  apiDetect().then(function(){syncAuto()});
 }
 function appsBar(){
   if(!APPS.length)return '';
@@ -280,9 +327,15 @@ function appsBar(){
     var cur=/proktor/i.test(a.nama);
     return cur?'<span class="pill ok">'+esc(a.nama)+'</span>':'<a class="btn sm" href="'+esc(a.url)+'">'+esc(a.nama)+'</a>'}).join('')+'</div>';
 }
-function dirtyNotice(){
-  if(!dirty())return '';
-  return '<div class="notice warn"><span>Jadwal di GitHub belum sama dengan jadwal di perangkat ini. Siswa baru melihat perubahan setelah diunggah.</span><button class="btn sm" data-act="backup">UNGGAH KE GITHUB</button></div>';
+function dirtyNotice(){return ''}
+function syNotice(){
+  var y=ui.sy||{},h='';
+  if(y.s==='nokey')h+='<div class="notice warn"><span>'+esc(ui.syNote||'Perangkat ini belum tersambung ke GitHub, jadi jadwal belum tersinkron. Masukkan kunci proktor satu kali.')+'</span><button class="btn sm" data-act="backup">SAMBUNGKAN</button></div>';
+  else if(y.s==='err')h+='<div class="notice warn"><span>Gagal menyinkronkan: '+esc(y.msg)+'</span><button class="btn sm" data-act="syncNow">Coba lagi</button></div>';
+  var bk=cariBentrok();
+  if(bk.length)h+='<div class="notice warn" style="display:block"><b>Ada jadwal yang bentrok (kelas dan waktu sama), jadi tidak diunggah.</b><ul style="margin:6px 0 0;padding-left:18px">'+bk.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><div class="small" style="margin-top:6px">Ubah salah satu jadwal, lalu unggahan berjalan otomatis.</div></div>';
+  if(y.s==='ok'||y.s==='busy')h+='<div class="muted small" style="margin:-4px 0 10px;text-align:right">'+esc(syText())+'</div>';
+  return h;
 }
 
 /* ---------- logika waktu ---------- */
@@ -322,8 +375,9 @@ function render(){
     '<div class="clock"><b id="clk">'+hhmm(now)+':'+pad(now.getSeconds())+'</b><span>'+esc(now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</span></div></header>';
   h+=appsBar();
   h+='<nav class="tabs" role="tablist">'+TABS.map(function(t){return '<button role="tab" aria-selected="'+(ui.tab===t[0])+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+
-    '<button data-act="backup" style="margin-left:auto">Unggah ke GitHub</button></nav>';
+    '<button data-act="backup" style="margin-left:auto">Sinkronisasi</button></nav>';
   if(hasSample())h+='<div class="notice warn"><span>Jadwal yang tampil sekarang masih contoh. Ubah atau tambahkan jadwal sesuai kebutuhan.</span><button class="btn sm" data-act="clearSample">Hapus data contoh</button></div>';
+  h+=syNotice();
   h+=({ringkasan:vRingkasan,jadwal:vJadwal,token:vToken,tautan:vTautan})[ui.tab](now);
   $('#app').innerHTML=h;
   renderOverlay();
@@ -439,13 +493,12 @@ function renderOverlay(){
     var d2=document.createElement('div');d2.className='dlg';d2.id='dlg';
     var ex=ui.exportTxt;
     d2.innerHTML='<div class="panel"><h2>Unggah jadwal ke GitHub</h2>'+
-      '<p class="muted small" style="margin-top:0">Setiap unggahan wajib memakai kunci proktor. Kunci tidak disimpan di perangkat ini, jadi dimasukkan setiap kali. Siswa melihat jadwal terbaru sekitar 1 menit kemudian.</p>'+
+      '<p class="muted small" style="margin-top:0">Jadwal tersinkron otomatis di semua perangkat yang membuka aplikasi ini. Masukkan kunci proktor satu kali di setiap perangkat. Kunci tersimpan di perangkat itu saja. Jadwal yang bentrok (kelas dan waktu sama) tidak akan diunggah.</p>'+
       '<label class="fld" id="syUrlRow"'+(!ui.urlBad&&(syUrl()||!ui.apiTried)?' hidden':'')+'>Alamat Worker ujian<input type="text" id="syUrl" autocomplete="off" value="'+esc(syUrl())+'" placeholder="https://ujian.NAMA.workers.dev"></label>'+
-      '<label class="fld">Kunci proktor<input type="password" id="syKey" autocomplete="off" value="" placeholder="Kunci proktor"></label>'+
-      '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="sySave">UNGGAH KE GITHUB</button><button class="btn" data-act="syPull">Ambil dari GitHub</button><span style="flex:1"></span><button class="btn" data-act="closeDlg">Tutup</button></div>'+
-      '<div class="row" style="margin-top:8px"><button class="btn sm" id="syForce" data-act="syForce"'+(ui.konflik?'':' hidden')+'>Timpa data GitHub dengan data perangkat ini</button></div>'+
-      '<p class="muted small" id="syMsg" style="margin:8px 0 0" role="status">'+esc(ui.syncMsg||'')+'</p>'+
-      '<p class="muted small" style="margin:10px 0 0"><b>Dari perangkat lain:</b> buka proktor, tekan Unggah ke GitHub, masukkan kunci, lalu Ambil dari GitHub. Data jadwal, token, dan tautan soal di GitHub tersimpan terenkripsi, jadi pakai kunci yang panjang (minimal 12 karakter).</p>'+
+      (SY.kunci?'<p class="small" style="margin:8px 0"><span class="pill ok">Kunci tersimpan di perangkat ini</span></p>':'<label class="fld">Kunci proktor<input type="password" id="syKey" autocomplete="off" value="" placeholder="Kunci proktor"></label>')+
+      '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="sySave">UNGGAH KE GITHUB</button>'+(SY.kunci?'<button class="btn" data-act="syForget">Lepas kunci dari perangkat ini</button>':'')+'<span style="flex:1"></span><button class="btn" data-act="closeDlg">Tutup</button></div>'+
+      '<p class="muted small" id="syMsg" style="margin:8px 0 0" role="status">'+esc(syText())+'</p>'+
+      '<p class="muted small" style="margin:10px 0 0">Data jadwal, token, dan tautan soal di GitHub tersimpan terenkripsi dengan kunci proktor, jadi pakai kunci yang panjang (minimal 12 karakter).</p>'+
       '<details style="margin-top:18px"><summary class="small" style="cursor:pointer">Cara manual dan cadangan</summary>'+
       '<ol style="padding-left:18px;margin:12px 0">'+
       '<li>Tekan <b>Unduh jadwal-ujian.json</b>.</li>'+
@@ -479,12 +532,18 @@ var A={
   closeDlg:function(){ui.dlg=null;renderOverlay()},
   backup:function(){ui.dlg='backup';ui.exportTxt=null;renderOverlay();
     buildRepo().then(function(t){ui.exportTxt=t;if(ui.dlg==='backup'){var a=$('[data-act="dlExport"]'),c=$('[data-act="exCopy"]');if(a){a.disabled=false;a.textContent='Unduh jadwal-ujian.json'}if(c)c.disabled=false}},function(){toast('Gagal menyiapkan berkas. Pakai peramban terbaru lewat alamat https.')})},
-  sySave:function(){syncNow(false)},
-  syForce:function(){syncNow(true)},
-  syPull:function(){pullNow()},
+  sySave:function(){
+    if($('#syUrl')&&$('#syUrl').value.trim()){SY.url=$('#syUrl').value.trim().replace(/\/+$/,'')}
+    var k=$('#syKey')?$('#syKey').value.trim():'';if(k)SY.kunci=k;
+    if(!syUrl()){setSy('err','Isi alamat Worker ujian dulu.');return}
+    if(!SY.kunci){ui.syNote='';ui.sy={s:'nokey'};syShow();var m=$('#syMsg');if(m)m.textContent='Masukkan kunci proktor dulu.';return}
+    ui.syNote='';syStore();syncAuto();
+  },
+  syForget:function(){SY.kunci='';syStore();ui.sy={s:'nokey'};ui.syNote='';renderOverlay();render();ui.dlg='backup';renderOverlay()},
+  syncNow:function(){syncAuto()},
   bkCopy:function(){copy($('#bk').value,'Cadangan')},
   bkRestore:function(){try{var o=JSON.parse($('#bk').value);if(!o||!Array.isArray(o.sessions))throw 0;
-    o.sessions.forEach(function(s){s.kelas=normKelas(s.kelas)});S=o;save(true);ui.dlg=null;render();toast('Data dipulihkan')}catch(e){toast('Teks cadangan tidak valid')}},
+    o.sessions.forEach(function(s){s.kelas=normKelas(s.kelas)});S=o;ensureM();save(true);scheduleSync();ui.dlg=null;render();toast('Data dipulihkan')}catch(e){toast('Teks cadangan tidak valid')}},
   exCopy:function(){if(!ui.exportTxt){toast('Berkas masih disiapkan');return}copy(ui.exportTxt,'Isi berkas')},
   dlExport:function(){if(!ui.exportTxt){toast('Berkas masih disiapkan');return}try{var bl=new Blob([ui.exportTxt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='jadwal-ujian.json';document.body.appendChild(a);a.click();a.remove();toast('Berkas diunduh. Jika tidak terunduh, pakai Salin isi.')}catch(e){copy(ui.exportTxt,'Isi berkas')}}
 };
@@ -507,7 +566,7 @@ document.addEventListener('submit',function(e){
   var d={mapel:v('f_mapel'),kelas:normKelas(v('f_kelas')),tanggal:v('f_tanggal'),mulai:a,selesai:b,linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil'),bukaMenit:0};
   if(id){Object.assign(byId(id),d,{sample:false})}
   else S.sessions.push(Object.assign({id:uid(),token:genToken(),tokenAktif:true},d));
-  save();ui.form=null;render();toast('Jadwal disimpan');
+  save();ui.form=null;render();var bt=cariBentrok();toast(bt.length?'Jadwal disimpan, tetapi bentrok dan tidak akan diunggah: '+bt[0]:'Jadwal disimpan');
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(ui.big){ui.big=null;renderOverlay()}else if(ui.dlg){ui.dlg=null;renderOverlay()}}});
 
@@ -516,10 +575,13 @@ var tick=0;
 setInterval(function(){
   var n=new Date(),c=$('#clk');if(c)c.textContent=hhmm(n)+':'+pad(n.getSeconds());
   tick++;
+  if(tick%45===0&&!document.hidden&&syReady())syncAuto();
   var ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
   if(tick%15===0&&!typing&&!ui.form&&!ui.dlg){render()}
   else if(ui.big&&tick%15===0)renderOverlay();
 },1000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&syReady())syncAuto()});
+window.addEventListener('online',function(){if(syReady())syncAuto()});
 render();
 loadExternal();
 })();
