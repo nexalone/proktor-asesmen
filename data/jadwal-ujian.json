@@ -1,1 +1,21 @@
-{"updated":"","sessions":[]}
+{
+  "updated": "2026-12-27T05:02:58.202Z",
+  "sessions": [
+    {
+      "id": "zugpx2v1",
+      "mapel": "TO-7",
+      "kelas": "7",
+      "tanggal": "2026-12-27",
+      "mulai": "13:00",
+      "selesai": "15:30",
+      "bukaMenit": 15,
+      "linkHasil": "https://docs.google.com/spreadsheets/d/1dLDWhS79L44AWUaDwXBuS-dYFlO_JHNi8_rrFIvR90Y/edit?usp=drive_link",
+      "soal": {
+        "s": "pFySzr4FVuhs++7GBhqIPA==",
+        "i": "X8Sr7kRIYUpg5zU5",
+        "c": "Sy7h4myxK8OjY81osOOP9ExBbpJpdAgPFQB5jaZdUPKoyos/WDYKpNdxsJqE37opcWcSVGl1QbpLwEsP6fSemQpNvbEcn+91Ou3ebeuA4/Ji6pxY6pq62YihFMKlDpPGJec/b0uQc2/JEFxXuG4MHgAJVYnM0267U4q9K1hvkcyhxwfJMJdXyBKJ3UlI3WKYCRn/hGjKfOPm",
+        "n": 150000
+      }
+    }
+  ]
+}
