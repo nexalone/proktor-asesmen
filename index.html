@@ -1,6 +1,10 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}img{max-width:100%}</style>
 <title>Proktor Asesmen</title>
-<meta name="claude:search" content="Aplikasi untuk proktor ujian atau asesmen: mengatur jadwal ujian, token masuk ujian per sesi, serta tautan soal dan tautan hasil, Tampilan panel kerja dengan tab, mendukung mode terang dan gelap. Mirip panel admin CBT sekolah.">
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 /* Layout: panel kerja satu kolom dengan tab di bawah header; token ditampilkan besar dengan huruf monospasi */
@@ -79,7 +83,7 @@ h3{font-size:.95rem;margin:0;font-weight:600}
 .dayhead:first-child{margin-top:0}
 form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
 label.fld{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--muted);font-weight:500;min-width:0}
-input[type=text],input[type=url],input[type=date],input[type=time],input[type=number],input[type=search],select,textarea{
+input[type=text],input[type=password],input[type=url],input[type=date],input[type=time],input[type=number],input[type=search],select,textarea{
   background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0;color:var(--fg)}
 textarea{min-height:90px;font-family:var(--mono);font-size:.8rem;resize:vertical}
 .full{grid-column:1/-1}
@@ -113,7 +117,8 @@ details.loader summary{cursor:pointer;font-weight:600;padding:2px 0}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-
+</head>
+<body>
 <div class="wrap" id="app"></div>
 <div id="toast" hidden></div>
 
@@ -122,6 +127,8 @@ details.loader summary{cursor:pointer;font-weight:600;padding:2px 0}
 (function(){
 'use strict';
 var KEY='proktor-asesmen.v1';
+var SYK='proktor-asesmen.sync',SY={url:'',kunci:'',auto:false};
+try{SY=Object.assign(SY,JSON.parse(localStorage.getItem(SYK)||'{}'))}catch(e){}
 var $=function(s,r){return (r||document).querySelector(s)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var pad=function(n){return String(n).padStart(2,'0')};
@@ -145,10 +152,10 @@ function seed(){
 }
 function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.sessions){o.sessions.forEach(function(s){s.kelas=normKelas(s.kelas);delete s.ruang});return o}}}catch(e){}return null}
 var S=load()||seed();
-function save(keep){if(!keep)S.updated=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(keep){if(!keep){S.updated=new Date().toISOString();scheduleSync()}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 var ui={tab:'ringkasan',form:null,q:'',kelas:'',presSesi:'',big:null,confirmDel:null,loadMsg:null,dlg:null,busy:false,showAll:false};
 
-/* ---------- jadwal bersama di GitHub & menu aplikasi ---------- */
+/* ---------- jadwal untuk browser asesmen & menu aplikasi ---------- */
 var APPS=[];
 function fetchFirst(path){
   return fetch(path,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('http');return r.text()});
@@ -159,24 +166,67 @@ function normKelas(k){
   k=k.replace(/^(VIII|VII|IX)(?=[\s-]*[A-Z]?$)/,function(m){return R[m]});
   return k.replace(/^(\d+)[\s-]+([A-Z])$/,'$1$2');
 }
-function repoJson(){
-  return JSON.stringify({updated:S.updated||'',sessions:S.sessions.filter(function(s){return !s.sample}).map(function(s){
-    return {id:s.id,mapel:s.mapel,kelas:s.kelas,tanggal:s.tanggal,mulai:s.mulai,selesai:s.selesai,linkSoal:s.linkSoal,linkHasil:s.linkHasil,bukaMenit:s.bukaMenit}})},null,2);
+/* Tautan soal dikunci dengan token: kunci AES dibuat dari token (PBKDF2), jadi tautan hanya terbaca setelah token benar. */
+function b64(buf){var s='',b=new Uint8Array(buf);for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s)}
+function normTok(t){return String(t||'').toUpperCase().replace(/\s+/g,'')}
+function deriveKey(token,salt,iter){
+  return crypto.subtle.importKey('raw',new TextEncoder().encode(token),'PBKDF2',false,['deriveKey']).then(function(base){
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])});
 }
-function applyRepo(o){
-  if(!o||!Array.isArray(o.sessions)||!o.updated)return false;
-  if(S.updated&&o.updated<S.updated)return false;
-  if(S.updated&&o.updated===S.updated){S.syncedAt=o.updated;save(true);return false}
-  var old={};S.sessions.forEach(function(s){old[s.id]=s});
-  S.sessions=o.sessions.map(function(s){var l=old[s.id];
-    return Object.assign({},s,{kelas:normKelas(s.kelas),token:l?l.token:genToken(),tokenAktif:l?l.tokenAktif:true})});
-  S.updated=o.updated;S.syncedAt=o.updated;save(true);return true;
+function sealLink(token,id,url){
+  var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iter=150000;
+  return deriveKey(normTok(token),salt,iter).then(function(key){
+    return crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:new TextEncoder().encode(id)},key,new TextEncoder().encode(url))
+  }).then(function(ct){return {s:b64(salt),i:b64(iv),c:b64(ct),n:iter}});
 }
-function dirty(){return !!S.updated&&S.updated!==S.syncedAt}
+function buildRepo(){
+  if(!S.updated){S.updated=new Date().toISOString();save(true)}
+  var upd=S.updated,list=S.sessions.filter(function(s){return !s.sample});
+  return Promise.all(list.map(function(s){
+    var o={id:s.id,mapel:s.mapel,kelas:s.kelas,tanggal:s.tanggal,mulai:s.mulai,selesai:s.selesai,bukaMenit:s.bukaMenit,linkHasil:s.linkHasil};
+    if(s.tokenAktif&&safeUrl(s.linkSoal))return sealLink(s.token,s.id,s.linkSoal).then(function(b){o.soal=b;return o});
+    return Promise.resolve(o);
+  })).then(function(sessions){return JSON.stringify({updated:upd,sessions:sessions},null,2)});
+}
+function syUrl(){return String(SY.url||window.PROKTOR_API||'').replace(/\/+$/,'')}
+function syOn(){return !!(syUrl()&&SY.kunci)}
+function syShow(){var e=$('#syMsg');if(e)e.textContent=ui.syncMsg||'';if(!ui.form&&!ui.dlg)render()}
+function scheduleSync(){
+  clearTimeout(ui.syncT);
+  if(!SY.auto||!syOn())return;
+  ui.syncT=setTimeout(function(){syncNow(false)},2500);
+}
+function syncNow(manual){
+  if(!syOn()){if(manual)toast('Isi alamat Worker dan kunci proktor dulu');return Promise.resolve()}
+  if(ui.syncBusy){ui.syncAgain=true;return Promise.resolve()}
+  ui.syncBusy=true;ui.syncMsg='Mengirim ke GitHub...';syShow();
+  var upd=S.updated;
+  return buildRepo().then(function(txt){
+    return fetch(syUrl()+'/api/jadwalTerbit',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({kunci:SY.kunci,isi:txt})})
+  }).then(function(r){
+    return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.galat||('Server menolak ('+r.status+')'));return j});
+  }).then(function(j){
+    ui.repoUpdated=upd;
+    ui.syncMsg='Terkirim ke GitHub pukul '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+(j.berubah?'':' (tidak ada perubahan)')+'. Siswa melihatnya sekitar 1 menit lagi.';
+    if(manual)toast('Jadwal terkirim ke GitHub');
+  },function(e){
+    ui.syncMsg='Gagal mengirim: '+(/Failed to fetch|NetworkError|Load failed/i.test(String(e&&e.message))?'Worker tidak terjangkau atau alamat salah':e.message);
+    if(manual)toast('Gagal mengirim ke GitHub');
+  }).then(function(){
+    ui.syncBusy=false;
+    if(ui.syncAgain){ui.syncAgain=false;scheduleSync()}
+    syShow();
+  });
+}
+function dirty(){
+  if(ui.repoUpdated===undefined)return false;
+  if(!S.sessions.some(function(s){return !s.sample}))return false;
+  return (S.updated||'')!==(ui.repoUpdated||'');
+}
 function loadExternal(){
   if(Array.isArray(window.APLIKASI))APPS=window.APLIKASI.filter(function(x){return x&&x.nama&&x.url&&!/^\s*(javascript|data):/i.test(x.url)});
-  fetchFirst('data/jadwal-ujian.json').then(function(tx){if(applyRepo(JSON.parse(tx)))toast('Jadwal dimuat dari GitHub')},function(){})
-    .then(function(){render()});
+  fetchFirst('data/jadwal-ujian.json').then(function(tx){var o=JSON.parse(tx);ui.repoUpdated=(o&&o.updated)||''},function(){ui.repoUpdated=null})
+    .then(function(){if(!ui.form&&!ui.dlg)render()});
 }
 function appsBar(){
   if(!APPS.length)return '';
@@ -186,7 +236,7 @@ function appsBar(){
 }
 function dirtyNotice(){
   if(!dirty())return '';
-  return '<div class="notice warn"><span>Ada perubahan jadwal yang belum disimpan ke GitHub.</span><button class="btn sm" data-act="backup">Simpan jadwal</button></div>';
+  return '<div class="notice warn"><span>Jadwal di GitHub belum sama dengan jadwal di perangkat ini. Siswa baru melihat perubahan setelah berkas jadwal diunggah.</span>'+(syOn()?'<button class="btn sm" data-act="syncNow">Kirim sekarang</button>':'<button class="btn sm" data-act="backup">Simpan jadwal</button>')+'</div>';
 }
 
 /* ---------- logika waktu ---------- */
@@ -301,7 +351,7 @@ function vJadwal(now){
 function vToken(now){
   var all=sorted();
   if(!all.length)return '<div class="panel empty">Buat jadwal dulu untuk mengatur token.</div>';
-  var h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Token masuk ujian</h2><span class="muted small">Peserta memakai token ini untuk membuka soal. Token berlaku mulai waktu buka sampai ujian selesai.</span></div><div class="list">';
+  var h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Token masuk ujian</h2><span class="muted small">Siswa memakai token ini untuk membuka soal di browser asesmen. Token berlaku mulai waktu buka sampai ujian selesai. Setelah token atau tautan soal diubah, simpan jadwal ke GitHub lagi.</span></div><div class="list">';
   all.forEach(function(s){
     h+='<div class="panel"><div class="between"><div><div class="row"><h3>'+esc(s.mapel)+'</h3>'+pillS(s,now)+pillT(s,now)+'</div>'+
       '<div class="muted small" style="margin-top:2px">'+esc(fmtDate(s.tanggal))+', '+s.mulai+' - '+s.selesai+'</div></div>'+
@@ -343,13 +393,22 @@ function renderOverlay(){
   }
   if(ui.dlg==='backup'){
     var d2=document.createElement('div');d2.className='dlg';d2.id='dlg';
+    var ex=ui.exportTxt;
     d2.innerHTML='<div class="panel"><h2>Simpan jadwal ke GitHub</h2>'+
       '<ol style="padding-left:18px;margin:0 0 12px"><li>Tekan <b>Unduh jadwal-ujian.json</b>.</li>'+
       '<li>Di repositori GitHub, buka folder <b>data</b>, pilih Add file, Upload files, lalu unggah berkas tadi (menggantikan yang lama).</li>'+
-      '<li>Selesai. Perangkat lain akan memuat jadwal yang sama saat aplikasi dibuka.</li></ol>'+
-      '<p class="muted small" style="margin-top:0">Token ujian tidak ikut disimpan di berkas ini, hanya jadwal dan tautan.</p>'+
-      '<div class="row"><button class="btn primary" data-act="dlExport">Unduh jadwal-ujian.json</button><button class="btn" data-act="exCopy">Salin isi</button><span style="flex:1"></span><button class="btn" data-act="closeDlg">Tutup</button></div>'+
-      '<details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Isi berkas</summary><textarea readonly style="min-height:120px;margin-top:8px">'+esc(repoJson())+'</textarea></details></div>';
+      '<li>Siswa melihat jadwal terbaru di browser asesmen.</li></ol>'+
+      '<p class="muted small" style="margin-top:0">Tautan soal ikut tersimpan dalam keadaan terkunci dan hanya terbuka dengan token yang benar. Token tidak ikut disimpan. Setiap kali token atau tautan soal berubah, unggah ulang berkas ini.</p>'+
+      '<div class="row"><button class="btn primary" data-act="dlExport"'+(ex?'':' disabled')+'>'+(ex?'Unduh jadwal-ujian.json':'Menyiapkan berkas...')+'</button><button class="btn" data-act="exCopy"'+(ex?'':' disabled')+'>Salin isi</button><span style="flex:1"></span><button class="btn" data-act="closeDlg">Tutup</button></div>'+
+      '<h2 style="margin-top:22px">Kirim otomatis ke GitHub</h2><p class="muted small" style="margin-top:0">Isi sekali. Jadwal dikirim lewat Worker ujian, tanpa unduh dan unggah manual. Kunci tersimpan hanya di perangkat ini dan tidak ikut cadangan.</p>'+
+      '<label class="fld">Alamat Worker<input type="text" id="syUrl" autocomplete="off" value="'+esc(SY.url||window.PROKTOR_API||'')+'" placeholder="https://ujian.NAMA.workers.dev"></label>'+
+      '<label class="fld">Kunci proktor<input type="password" id="syKey" autocomplete="off" value="'+esc(SY.kunci||'')+'" placeholder="PROKTOR_KEY dari Cloudflare"></label>'+
+      '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="syAuto"'+(SY.auto?' checked':'')+'><span>Kirim otomatis setiap ada perubahan</span></label>'+
+      '<div class="row"><button class="btn primary" data-act="sySave">Simpan dan kirim sekarang</button></div>'+
+      '<p class="muted small" id="syMsg" style="margin:8px 0 0">'+esc(ui.syncMsg||'')+'</p>'+
+      '<h2 style="margin-top:22px">Cadangan perangkat ini</h2><p class="muted small" style="margin-top:0">Jadwal, token, dan tautan soal hanya tersimpan di peramban ini. Salin teks di bawah dan simpan di tempat aman. Untuk memulihkan di perangkat lain, tempel lalu tekan Pulihkan.</p>'+
+      '<textarea id="bk" style="min-height:90px">'+esc(JSON.stringify(S))+'</textarea>'+
+      '<div class="row" style="margin-top:10px"><button class="btn" data-act="bkCopy">Salin cadangan</button><button class="btn" data-act="bkRestore">Pulihkan</button></div></div>';
     document.body.appendChild(d2);
   }
 }
@@ -366,15 +425,26 @@ var A={
   delNo:function(){ui.confirmDel=null;render()},
   delYes:function(el){var id=el.dataset.id;S.sessions=S.sessions.filter(function(s){return s.id!==id});ui.confirmDel=null;save();render();toast('Jadwal dihapus')},
   copyTok:function(el){var s=byId(el.dataset.id);copy(s.token,'Token')},
-  regen:function(el){var s=byId(el.dataset.id);s.token=genToken();save(true);render();toast('Token baru dibuat')},
+  regen:function(el){var s=byId(el.dataset.id);s.token=genToken();save();render();toast('Token baru dibuat')},
   big:function(el){ui.big=el.dataset.id;renderOverlay()},
   closeBig:function(){ui.big=null;renderOverlay()},
   copyLink:function(el){var s=byId(el.dataset.id),u=s[el.dataset.k];if(!u){toast('Tautan masih kosong');return}copy(u,'Tautan')},
   clearSample:function(){S.sessions=S.sessions.filter(function(s){return !s.sample});save();render()},
-  backup:function(){ui.dlg='backup';renderOverlay()},
   closeDlg:function(){ui.dlg=null;renderOverlay()},
-  exCopy:function(){copy(repoJson(),'Isi berkas')},
-  dlExport:function(){try{var bl=new Blob([repoJson()],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='jadwal-ujian.json';document.body.appendChild(a);a.click();a.remove();toast('Berkas diunduh. Jika tidak terunduh, pakai Salin isi.')}catch(e){copy(repoJson(),'Isi berkas')}}
+  backup:function(){ui.dlg='backup';ui.exportTxt=null;renderOverlay();
+    buildRepo().then(function(t){ui.exportTxt=t;if(ui.dlg==='backup'){var a=$('[data-act="dlExport"]'),c=$('[data-act="exCopy"]');if(a){a.disabled=false;a.textContent='Unduh jadwal-ujian.json'}if(c)c.disabled=false}},function(){toast('Gagal menyiapkan berkas. Pakai peramban terbaru lewat alamat https.')})},
+  sySave:function(){
+    SY={url:$('#syUrl').value.trim(),kunci:$('#syKey').value.trim(),auto:$('#syAuto').checked};
+    try{localStorage.setItem(SYK,JSON.stringify(SY))}catch(e){}
+    if(!S.sessions.some(function(s){return !s.sample})){ui.syncMsg='Pengaturan tersimpan. Belum ada jadwal untuk dikirim.';syShow();return}
+    syncNow(true);
+  },
+  syncNow:function(){syncNow(true)},
+  bkCopy:function(){copy($('#bk').value,'Cadangan')},
+  bkRestore:function(){try{var o=JSON.parse($('#bk').value);if(!o||!Array.isArray(o.sessions))throw 0;
+    o.sessions.forEach(function(s){s.kelas=normKelas(s.kelas)});S=o;save(true);ui.dlg=null;render();toast('Data dipulihkan')}catch(e){toast('Teks cadangan tidak valid')}},
+  exCopy:function(){if(!ui.exportTxt){toast('Berkas masih disiapkan');return}copy(ui.exportTxt,'Isi berkas')},
+  dlExport:function(){if(!ui.exportTxt){toast('Berkas masih disiapkan');return}try{var bl=new Blob([ui.exportTxt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='jadwal-ujian.json';document.body.appendChild(a);a.click();a.remove();toast('Berkas diunduh. Jika tidak terunduh, pakai Salin isi.')}catch(e){copy(ui.exportTxt,'Isi berkas')}}
 };
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el||el.tagName==='INPUT')return;
@@ -383,7 +453,7 @@ document.addEventListener('click',function(e){
 document.addEventListener('change',function(e){
   var el=e.target;
   var a=el.dataset&&el.dataset.act;if(!a)return;
-  if(a==='tokAktif'){byId(el.dataset.id).tokenAktif=el.checked;save(true);render()}
+  if(a==='tokAktif'){byId(el.dataset.id).tokenAktif=el.checked;save();render()}
   else if(a==='buka'){var v=Math.max(0,Math.min(240,parseInt(el.value,10)||0));byId(el.dataset.id).bukaMenit=v;save();render()}
   else if(a==='link'){var u=el.value.trim();byId(el.dataset.id)[el.dataset.k]=u;save();render();toast('Tautan disimpan')}
 });
@@ -412,3 +482,6 @@ render();
 loadExternal();
 })();
 </script>
+
+</body>
+</html>
