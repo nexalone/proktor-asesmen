@@ -144,7 +144,7 @@ function genToken(){var a=new Uint32Array(6),o='';(window.crypto||{getRandomValu
 function seed(){
   var t=new Date(),d0=ymd(t),n=new Date(t.getTime()+86400000),d1=ymd(n);
   function S(m,k,tg,a,b,s){return {id:uid(),mapel:m,kelas:k,tanggal:tg,mulai:a,selesai:b,
-    linkSoal:'https://example.com/soal/'+s,linkHasil:'https://example.com/hasil/'+s,token:genToken(),tokenAktif:true,bukaMenit:15,sample:true}}
+    linkSoal:'https://example.com/soal/'+s,linkHasil:'https://example.com/hasil/'+s,token:genToken(),tokenAktif:true,bukaMenit:0,sample:true}}
   return {
     sessions:[S('Matematika','9',d0,'08:00','09:30','matematika'),S('Bahasa Indonesia','8',d0,'10:00','11:30','bahasa-indonesia'),S('IPA','7A',d1,'08:00','09:30','ipa')],
     source:''
@@ -183,12 +183,18 @@ function buildRepo(){
   if(!S.updated){S.updated=new Date().toISOString();save(true)}
   var upd=S.updated,list=S.sessions.filter(function(s){return !s.sample});
   return Promise.all(list.map(function(s){
-    var o={id:s.id,mapel:s.mapel,kelas:s.kelas,tanggal:s.tanggal,mulai:s.mulai,selesai:s.selesai,bukaMenit:s.bukaMenit,linkHasil:s.linkHasil};
+    var o={id:s.id,mapel:s.mapel,kelas:s.kelas,tanggal:s.tanggal,mulai:s.mulai,selesai:s.selesai,bukaMenit:0,linkHasil:s.linkHasil};
     if(s.tokenAktif&&safeUrl(s.linkSoal))return sealLink(s.token,s.id,s.linkSoal).then(function(b){o.soal=b;return o});
     return Promise.resolve(o);
   })).then(function(sessions){return JSON.stringify({updated:upd,sessions:sessions},null,2)});
 }
-function syUrl(){return String(SY.url||window.PROKTOR_API||'').replace(/\/+$/,'')}
+function syUrl(){return String(SY.url||ui.apiAuto||window.PROKTOR_API||'').replace(/\/+$/,'')}
+function apiDetect(){
+  return fetch('ujian/config.js',{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(tx){
+    var m=/^\s*apiUrl\s*:\s*['"]([^'"]+)['"]/m.exec(tx);
+    if(m&&/^https:\/\//.test(m[1])&&!/GANTI/.test(m[1]))ui.apiAuto=m[1];
+  }).catch(function(){}).then(function(){ui.apiTried=true;var e=$('#syUrlRow');if(e)e.hidden=!!syUrl()});
+}
 function syOn(){return !!(syUrl()&&SY.kunci)}
 function syShow(){var e=$('#syMsg');if(e)e.textContent=ui.syncMsg||'';if(!ui.form&&!ui.dlg)render()}
 function scheduleSync(){
@@ -225,6 +231,7 @@ function dirty(){
 }
 function loadExternal(){
   if(Array.isArray(window.APLIKASI))APPS=window.APLIKASI.filter(function(x){return x&&x.nama&&x.url&&!/^\s*(javascript|data):/i.test(x.url)});
+  apiDetect();
   fetchFirst('data/jadwal-ujian.json').then(function(tx){var o=JSON.parse(tx);ui.repoUpdated=(o&&o.updated)||''},function(){ui.repoUpdated=null})
     .then(function(){if(!ui.form&&!ui.dlg)render()});
 }
@@ -236,7 +243,7 @@ function appsBar(){
 }
 function dirtyNotice(){
   if(!dirty())return '';
-  return '<div class="notice warn"><span>Jadwal di GitHub belum sama dengan jadwal di perangkat ini. Siswa baru melihat perubahan setelah berkas jadwal diunggah.</span>'+(syOn()?'<button class="btn sm" data-act="syncNow">Kirim sekarang</button>':'<button class="btn sm" data-act="backup">Simpan jadwal</button>')+'</div>';
+  return '<div class="notice warn"><span>Jadwal di GitHub belum sama dengan jadwal di perangkat ini. Siswa baru melihat perubahan setelah berkas jadwal diunggah.</span>'+(syOn()?'<button class="btn sm" data-act="syncNow">UNGGAH KE GITHUB</button>':'<button class="btn sm" data-act="backup">UNGGAH KE GITHUB</button>')+'</div>';
 }
 
 /* ---------- logika waktu ---------- */
@@ -245,9 +252,9 @@ function sEnd(s){return dt(s.tanggal,s.selesai)}
 function sStatus(s,now){return now<sStart(s)?'soon':(now<=sEnd(s)?'live':'done')}
 var SL={soon:'Terjadwal',live:'Berlangsung',done:'Selesai'};
 function tokenState(s,now){
-  var open=new Date(sStart(s).getTime()-(s.bukaMenit||0)*60000);
+  var open=sStart(s);
   if(!s.tokenAktif)return {k:'off',t:'Dinonaktifkan'};
-  if(now<open)return {k:'wait',t:'Dibuka pukul '+hhmm(open)};
+  if(now<open)return {k:'wait',t:'Mulai pukul '+hhmm(open)};
   if(now>sEnd(s))return {k:'exp',t:'Kedaluwarsa'};
   return {k:'ok',t:'Berlaku'};
 }
@@ -276,7 +283,7 @@ function render(){
     '<div class="clock"><b id="clk">'+hhmm(now)+':'+pad(now.getSeconds())+'</b><span>'+esc(now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</span></div></header>';
   h+=appsBar();
   h+='<nav class="tabs" role="tablist">'+TABS.map(function(t){return '<button role="tab" aria-selected="'+(ui.tab===t[0])+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+
-    '<button data-act="backup" style="margin-left:auto">Simpan jadwal</button></nav>';
+    '<button data-act="backup" style="margin-left:auto">Unggah ke GitHub</button></nav>';
   if(hasSample())h+='<div class="notice warn"><span>Jadwal yang tampil sekarang masih contoh. Ubah atau tambahkan jadwal sesuai kebutuhan.</span><button class="btn sm" data-act="clearSample">Hapus data contoh</button></div>';
   h+=({ringkasan:vRingkasan,jadwal:vJadwal,token:vToken,tautan:vTautan})[ui.tab](now);
   $('#app').innerHTML=h;
@@ -335,7 +342,6 @@ function vJadwal(now){
       '<label class="fld">Selesai<input type="time" id="f_selesai" required value="'+esc(f.selesai)+'"></label>'+
       '<label class="fld full">Tautan soal<input type="url" id="f_linkSoal" value="'+esc(f.linkSoal)+'" placeholder="https://"></label>'+
       '<label class="fld full">Tautan hasil<input type="url" id="f_linkHasil" value="'+esc(f.linkHasil)+'" placeholder="https://"></label>'+
-      '<label class="fld">Token dibuka sebelum mulai (menit)<input type="number" id="f_buka" min="0" max="240" value="'+esc(f.bukaMenit)+'"></label>'+
       '<div class="full row"><button class="btn primary" type="submit">'+(isNew?'Simpan jadwal':'Simpan perubahan')+'</button><button class="btn" type="button" data-act="cancel">Batal</button></div></form>';
   }
   var all=sorted();
@@ -358,7 +364,6 @@ function vToken(now){
       '<span class="token" style="font-size:1.8rem">'+esc(s.token)+'</span></div>'+
       '<div class="row" style="margin-top:12px">'+
       '<label class="row small"><input type="checkbox" data-act="tokAktif" data-id="'+s.id+'"'+(s.tokenAktif?' checked':'')+'> Token aktif</label>'+
-      '<label class="row small muted">Dibuka <input type="number" min="0" max="240" style="width:72px" data-act="buka" data-id="'+s.id+'" value="'+(s.bukaMenit||0)+'"> menit sebelum mulai</label>'+
       '<span style="flex:1"></span>'+
       '<button class="btn sm" data-act="copyTok" data-id="'+s.id+'">Salin</button>'+
       '<button class="btn sm" data-act="regen" data-id="'+s.id+'">Acak ulang</button>'+
@@ -394,28 +399,29 @@ function renderOverlay(){
   if(ui.dlg==='backup'){
     var d2=document.createElement('div');d2.className='dlg';d2.id='dlg';
     var ex=ui.exportTxt;
-    d2.innerHTML='<div class="panel"><h2>Simpan jadwal ke GitHub</h2>'+
-      '<ol style="padding-left:18px;margin:0 0 12px"><li>Tekan <b>Unduh jadwal-ujian.json</b>.</li>'+
-      '<li>Di repositori GitHub, buka folder <b>data</b>, pilih Add file, Upload files, lalu unggah berkas tadi (menggantikan yang lama).</li>'+
-      '<li>Siswa melihat jadwal terbaru di browser asesmen.</li></ol>'+
-      '<p class="muted small" style="margin-top:0">Tautan soal ikut tersimpan dalam keadaan terkunci dan hanya terbuka dengan token yang benar. Token tidak ikut disimpan. Setiap kali token atau tautan soal berubah, unggah ulang berkas ini.</p>'+
-      '<div class="row"><button class="btn primary" data-act="dlExport"'+(ex?'':' disabled')+'>'+(ex?'Unduh jadwal-ujian.json':'Menyiapkan berkas...')+'</button><button class="btn" data-act="exCopy"'+(ex?'':' disabled')+'>Salin isi</button><span style="flex:1"></span><button class="btn" data-act="closeDlg">Tutup</button></div>'+
-      '<h2 style="margin-top:22px">Kirim otomatis ke GitHub</h2><p class="muted small" style="margin-top:0">Isi sekali. Jadwal dikirim lewat Worker ujian, tanpa unduh dan unggah manual. Kunci tersimpan hanya di perangkat ini dan tidak ikut cadangan.</p>'+
-      '<label class="fld">Alamat Worker<input type="text" id="syUrl" autocomplete="off" value="'+esc(SY.url||window.PROKTOR_API||'')+'" placeholder="https://ujian.NAMA.workers.dev"></label>'+
-      '<label class="fld">Kunci proktor<input type="password" id="syKey" autocomplete="off" value="'+esc(SY.kunci||'')+'" placeholder="PROKTOR_KEY dari Cloudflare"></label>'+
-      '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="syAuto"'+(SY.auto?' checked':'')+'><span>Kirim otomatis setiap ada perubahan</span></label>'+
-      '<div class="row"><button class="btn primary" data-act="sySave">Simpan dan kirim sekarang</button></div>'+
-      '<p class="muted small" id="syMsg" style="margin:8px 0 0">'+esc(ui.syncMsg||'')+'</p>'+
-      '<h2 style="margin-top:22px">Cadangan perangkat ini</h2><p class="muted small" style="margin-top:0">Jadwal, token, dan tautan soal hanya tersimpan di peramban ini. Salin teks di bawah dan simpan di tempat aman. Untuk memulihkan di perangkat lain, tempel lalu tekan Pulihkan.</p>'+
+    d2.innerHTML='<div class="panel"><h2>Unggah jadwal ke GitHub</h2>'+
+      '<p class="muted small" style="margin-top:0">Masukkan kunci proktor, lalu tekan UNGGAH KE GITHUB. Siswa melihat jadwal terbaru sekitar 1 menit kemudian. Kunci hanya tersimpan di perangkat ini.</p>'+
+      '<label class="fld" id="syUrlRow"'+(syUrl()||!ui.apiTried?' hidden':'')+'>Alamat Worker ujian<input type="text" id="syUrl" autocomplete="off" value="'+esc(SY.url||'')+'" placeholder="https://ujian.NAMA.workers.dev"></label>'+
+      '<label class="fld">Kunci proktor<input type="password" id="syKey" autocomplete="off" value="'+esc(SY.kunci||'')+'" placeholder="Kunci proktor"></label>'+
+      '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="syAuto"'+(SY.auto?' checked':'')+'><span>Unggah otomatis setiap ada perubahan</span></label>'+
+      '<div class="row"><button class="btn primary" data-act="sySave">UNGGAH KE GITHUB</button><span style="flex:1"></span><button class="btn" data-act="closeDlg">Tutup</button></div>'+
+      '<p class="muted small" id="syMsg" style="margin:8px 0 0" role="status">'+esc(ui.syncMsg||'')+'</p>'+
+      '<details style="margin-top:18px"><summary class="small" style="cursor:pointer">Cara manual dan cadangan</summary>'+
+      '<ol style="padding-left:18px;margin:12px 0">'+
+      '<li>Tekan <b>Unduh jadwal-ujian.json</b>.</li>'+
+      '<li>Di repositori GitHub, buka folder <b>data</b>, pilih Add file, Upload files, lalu unggah berkas tadi (menggantikan yang lama).</li></ol>'+
+      '<div class="row"><button class="btn" data-act="dlExport"'+(ex?'':' disabled')+'>'+(ex?'Unduh jadwal-ujian.json':'Menyiapkan berkas...')+'</button><button class="btn" data-act="exCopy"'+(ex?'':' disabled')+'>Salin isi</button></div>'+
+      '<p class="muted small">Tautan soal ikut tersimpan dalam keadaan terkunci dan hanya terbuka dengan token yang benar. Token tidak ikut disimpan.</p>'+
+      '<h3 style="margin:18px 0 6px">Cadangan perangkat ini</h3><p class="muted small" style="margin-top:0">Jadwal, token, dan tautan soal hanya tersimpan di peramban ini. Salin teks di bawah dan simpan di tempat aman. Untuk memulihkan di perangkat lain, tempel lalu tekan Pulihkan.</p>'+
       '<textarea id="bk" style="min-height:90px">'+esc(JSON.stringify(S))+'</textarea>'+
-      '<div class="row" style="margin-top:10px"><button class="btn" data-act="bkCopy">Salin cadangan</button><button class="btn" data-act="bkRestore">Pulihkan</button></div></div>';
+      '<div class="row" style="margin-top:10px"><button class="btn" data-act="bkCopy">Salin cadangan</button><button class="btn" data-act="bkRestore">Pulihkan</button></div></details></div>';
     document.body.appendChild(d2);
   }
 }
 
 /* ---------- aksi ---------- */
 function byId(id){return S.sessions.filter(function(s){return s.id===id})[0]}
-function blank(){var n=new Date();return {id:'',mapel:'',kelas:'',tanggal:ymd(n),mulai:'08:00',selesai:'09:30',linkSoal:'',linkHasil:'',bukaMenit:15}}
+function blank(){var n=new Date();return {id:'',mapel:'',kelas:'',tanggal:ymd(n),mulai:'08:00',selesai:'09:30',linkSoal:'',linkHasil:'',bukaMenit:0}}
 var A={
   tab:function(el){ui.tab=el.dataset.v;ui.form=null;ui.confirmDel=null;render()},
   add:function(){ui.form=blank();render()},
@@ -434,7 +440,7 @@ var A={
   backup:function(){ui.dlg='backup';ui.exportTxt=null;renderOverlay();
     buildRepo().then(function(t){ui.exportTxt=t;if(ui.dlg==='backup'){var a=$('[data-act="dlExport"]'),c=$('[data-act="exCopy"]');if(a){a.disabled=false;a.textContent='Unduh jadwal-ujian.json'}if(c)c.disabled=false}},function(){toast('Gagal menyiapkan berkas. Pakai peramban terbaru lewat alamat https.')})},
   sySave:function(){
-    SY={url:$('#syUrl').value.trim(),kunci:$('#syKey').value.trim(),auto:$('#syAuto').checked};
+    SY={url:($('#syUrl')?$('#syUrl').value.trim():SY.url||''),kunci:$('#syKey').value.trim(),auto:$('#syAuto').checked};
     try{localStorage.setItem(SYK,JSON.stringify(SY))}catch(e){}
     if(!S.sessions.some(function(s){return !s.sample})){ui.syncMsg='Pengaturan tersimpan. Belum ada jadwal untuk dikirim.';syShow();return}
     syncNow(true);
@@ -462,7 +468,7 @@ document.addEventListener('submit',function(e){
   var v=function(id){return $('#'+id).value.trim()},id=e.target.dataset.id;
   var a=v('f_mulai'),b=v('f_selesai');
   if(b<=a){toast('Jam selesai harus setelah jam mulai');return}
-  var d={mapel:v('f_mapel'),kelas:normKelas(v('f_kelas')),tanggal:v('f_tanggal'),mulai:a,selesai:b,linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil'),bukaMenit:Math.max(0,parseInt($('#f_buka').value,10)||0)};
+  var d={mapel:v('f_mapel'),kelas:normKelas(v('f_kelas')),tanggal:v('f_tanggal'),mulai:a,selesai:b,linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil'),bukaMenit:0};
   if(id){Object.assign(byId(id),d,{sample:false})}
   else S.sessions.push(Object.assign({id:uid(),token:genToken(),tokenAktif:true},d));
   save();ui.form=null;render();toast('Jadwal disimpan');
