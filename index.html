@@ -235,6 +235,17 @@ function syErr(e){
   if(/Aksi tidak dikenal/.test(m))return 'Worker ujian belum diperbarui. Ganti kodenya dengan worker-ujian.js terbaru lalu Deploy.';
   return m;
 }
+function isNet(e){return /Failed to fetch|NetworkError|Load failed/i.test(String(e&&e.message))}
+/* Membedakan alamat Worker yang salah dari Worker yang ada tetapi ditolak peramban (CORS) atau sedang galat */
+function syProbe(){
+  if(!navigator.onLine)return Promise.resolve('Tidak ada koneksi internet.');
+  ui.urlBad=true;var r=$('#syUrlRow');if(r)r.hidden=false;
+  return fetch(syUrl()+'/',{mode:'no-cors',cache:'no-store'}).then(function(){
+    return 'Worker ujian ada ('+syHost()+') tetapi jawabannya ditolak peramban atau Worker sedang galat. Di Cloudflare, variabel UJIAN_ORIGIN harus tepat https://nexalone.github.io (tanpa garis miring, titik, atau nama folder). Lalu Deploy ulang dan tekan Coba lagi.';
+  },function(){
+    return 'Alamat Worker ujian tidak ditemukan ('+syHost()+'). Salin alamat persis dari halaman Worker di Cloudflare, tempel di kolom Alamat Worker ujian (menu Sinkronisasi), lalu tekan UNGGAH KE GITHUB.';
+  });
+}
 function syPost(aksi,body){
   return fetch(syUrl()+'/api/'+aksi,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){
     return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var e=new Error(j.galat||('Server menolak ('+r.status+')'));e.status=r.status;throw e}return j})});
@@ -294,6 +305,7 @@ function syncAuto(){
   if(ui.sy.s!=='ok')setSy('busy');
   function once(){
     return syPost('proktorAmbil',{kunci:SY.kunci}).then(function(j){
+      if(!j.kosong&&!(j.data&&j.data.c))throw new Error('Jawaban Worker tidak dikenal. Ganti kode Worker ujian dengan worker-ujian.js terbaru lalu Deploy.');
       var p=j.kosong?Promise.resolve(null):decState(SY.kunci,j.data).then(function(o){S.rev=j.data.rev;return o},function(){throw new Error('Data di GitHub tidak bisa dibuka dengan kunci ini. Pakai kunci yang sama dengan perangkat utama.')});
       return p.then(function(R){
         if(R)mergeInto(R);
@@ -314,6 +326,7 @@ function syncAuto(){
     if(canon(S)!==before&&!ui.form)render();
   },function(e){
     if(e.status===403){SY.kunci='';syStore();ui.sy={s:'nokey'};ui.syNote='Kunci proktor salah.';syShow();return}
+    if(isNet(e))return syProbe().then(function(t){setSy('err',t)});
     setSy('err',syErr(e));
   }).then(function(){ui.syncBusy=false;if(ui.syncAgain){ui.syncAgain=false;scheduleSync()}});
 }
