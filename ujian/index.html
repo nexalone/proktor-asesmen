@@ -119,6 +119,7 @@ h1.pg{font-size:1.5rem;margin:14px 0 6px}
   background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:12px;color:var(--fg);box-shadow:var(--shadow)}
 button.ses{cursor:pointer;font:inherit;background:linear-gradient(135deg,var(--accent-soft),var(--surface) 75%);border-color:var(--accent-line);transition:transform .15s,box-shadow .15s}
 button.ses:hover{transform:translateY(-1px)}
+button.ses.st-soon{background:var(--surface);border-color:var(--line);box-shadow:none}
 .ses .ico{width:48px;height:48px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--surface2);color:var(--muted)}
 .ses .ico svg{width:24px;height:24px}
 .ses .meta{color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums;margin-top:2px}
@@ -262,7 +263,7 @@ function now(){return Date.now()+ST.offset}
 function tms(tgl,jam){return new Date(tgl+'T'+jam+':00'+C.zona).getTime()}
 function startMs(s){return tms(s.tanggal,s.mulai)}
 function endMs(s){return tms(s.tanggal,s.selesai)}
-function openMs(s){return startMs(s)-(parseInt(s.bukaMenit,10)||0)*60000}
+function openMs(s){return startMs(s)}
 function fmtJam(ms){return new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:TZ})}
 function fmtJamDetik(ms){return new Date(ms).toLocaleTimeString('en-GB',{hour12:false,timeZone:TZ})}
 function tglWib(ms){return new Date(ms).toLocaleDateString('en-CA',{timeZone:TZ})}
@@ -466,13 +467,15 @@ function vConfirm(){
 }
 function statCard(s,n){
   var st=status(s,n),time=s.mulai+' - '+s.selesai+' WIB',sub='';
-  if(st==='soon')sub='Dibuka pukul '+fmtJam(openMs(s));
+  if(st==='soon')sub='Mulai pukul '+s.mulai+' WIB';
   else if(st==='now')sub='Berakhir pukul '+s.selesai;
   else if(st==='done')sub='Selesai pukul '+fmtJam(doneAt(ST.siswa.nisn,s.id));
   var inner='<div class="ico">'+IC[st]+'</div><div style="min-width:0"><h3>'+esc(s.mapel)+'</h3><div class="meta">'+time+'</div>'+
     '<div class="stline"><span class="chip">'+LABEL[st]+'</span>'+(sub?'<span class="sub">'+esc(sub)+'</span>':'')+'</div></div>'+
     (st==='now'?'<span class="go">Mulai</span>':'');
-  return st==='now'?'<button class="ses st-now" data-act="mulai" data-id="'+esc(s.id)+'">'+inner+'</button>':'<div class="ses st-'+st+'">'+inner+'</div>';
+  if(st==='now')return '<button class="ses st-now" data-act="mulai" data-id="'+esc(s.id)+'">'+inner+'</button>';
+  if(st==='soon')return '<button class="ses st-soon" data-act="belum" data-id="'+esc(s.id)+'">'+inner+'</button>';
+  return '<div class="ses st-'+st+'">'+inner+'</div>';
 }
 function vJadwal(){
   var n=now(),today=tglWib(n),all=mine().sort(function(a,b){return startMs(a)-startMs(b)});
@@ -567,6 +570,11 @@ function renderDlg(){
       '<input id="tkIn" class="txt tkin" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="12" aria-label="Token ujian">'+
       '<div class="stack"><button class="btn primary lg" type="submit" id="tkGo">Buka soal</button><button class="btn lg" type="button" data-act="tkBatal">Batal</button></div></form></div>';
     setTimeout(function(){var i=$('#tkIn');if(i)i.focus()},50);
+  }else if(d.type==='belum'){
+    var sb=sesiById(d.id),mnt=sb?Math.max(1,Math.ceil((startMs(sb)-now())/60000)):0;
+    el.innerHTML='<div class="mask"><div class="modal" role="alertdialog" aria-modal="true"><h2>Ujian belum dimulai</h2>'+
+      '<p class="muted">'+(sb?esc(sb.mapel)+' baru dimulai pukul <b>'+esc(sb.mulai)+' WIB</b>'+(mnt<=180?' ('+mnt+' menit lagi)':'')+'. ':'')+'Soal belum bisa dibuka. Tunggu sampai waktu mulai, lalu pilih ujian ini lagi.</p>'+
+      '<div class="stack"><button class="btn primary lg" data-act="kembali">Kembali ke jadwal</button></div></div></div>';
   }else if(d.type==='yakin'){
     el.innerHTML='<div class="mask"><div class="modal" role="dialog" aria-modal="true"><h2>Yakin sudah selesai?</h2><p class="muted">Setelah menekan Ya, soal ditutup dan tidak bisa dibuka lagi.</p>'+
       '<div class="stack"><button class="btn primary lg" data-act="yaSelesai">Ya, selesai</button><button class="btn lg" data-act="kembali">Kembali ke soal</button></div></div></div>';
@@ -579,19 +587,24 @@ function flash(t,m){ST.msg={t:t,m:m};render();clearTimeout(flash.w);flash.w=setT
 /* ---------- alur ---------- */
 function mulaiToken(id){
   var s=sesiById(id);if(!s)return;
-  if(status(s,now())!=='now'){flash('warn','Ujian ini belum bisa dikerjakan.');return}
+  var st=status(s,now());
+  if(st==='soon'){ST.dlg={type:'belum',id:id};renderDlg();return}
+  if(st!=='now'){flash('warn','Ujian ini belum bisa dikerjakan.');return}
   ST.dlg={type:'token',id:id};renderDlg();
 }
 function submitToken(){
   var d=ST.dlg;if(!d||d.type!=='token'||d.busy)return;
   var s=sesiById(d.id),tok=normTok($('#tkIn').value);
   if(!s){ST.dlg=null;renderDlg();return}
+  if(status(s,now())==='soon'){ST.dlg={type:'belum',id:s.id};renderDlg();return}
   if(tok.length<4){toast('Isi token dari pengawas');return}
   if(!s.soal){ST.dlg=null;renderDlg();flash('warn','Soal belum tersedia. Hubungi pengawas ruang.');return}
   d.busy=true;var b=$('#tkGo');if(b){b.disabled=true;b.textContent='Memeriksa...'}
   openLink(tok,s.id,s.soal).then(function(url){
     if(!soalOk(url))throw new Error('tautan');
-    if(status(s,now())!=='now'){ST.dlg=null;renderDlg();flash('warn','Waktu ujian ini sudah berakhir.');return}
+    var st2=status(s,now());
+    if(st2==='soon'){ST.dlg={type:'belum',id:s.id};renderDlg();return}
+    if(st2!=='now'){ST.dlg=null;renderDlg();flash('warn','Waktu ujian ini sudah berakhir.');return}
     ST.dlg=null;mulaiUjian(s,url);
   },function(){
     ST.dlg=null;renderDlg();flash('bad','Token salah. Minta token yang benar kepada pengawas ruang, lalu pilih ujian lagi.');
@@ -633,6 +646,7 @@ var A={
   muat:function(){loadJadwal().then(function(){if(ST.view==='jadwal')render();toast(ST.jadwalState==='ok'?'Jadwal dimuat ulang':'Jadwal belum bisa dimuat')})},
   past:function(){ST.showPast=true;render()},
   mulai:function(el){mulaiToken(el.dataset.id)},
+  belum:function(el){ST.dlg={type:'belum',id:el.dataset.id};renderDlg()},
   tkBatal:function(){ST.dlg=null;renderDlg()},
   selesai:function(){var a=ST.aktif;if(!a||a.end-now()>C.selesaiMenit*60000)return;ST.dlg={type:'yakin'};renderDlg()},
   kembali:function(){ST.dlg=null;renderDlg()},
