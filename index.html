@@ -126,9 +126,10 @@ details.loader summary{cursor:pointer;font-weight:600;padding:2px 0}
 <script>
 (function(){
 'use strict';
-var KEY='proktor-asesmen.v1';
-var SYK='proktor-asesmen.sync',SY={url:'',kunci:''};
-try{var _sy=JSON.parse(localStorage.getItem(SYK)||'{}');SY.url=String(_sy.url||'');SY.kunci=String(_sy.kunci||'')}catch(e){}
+var OLDKEY='proktor-asesmen.v1',AK='proktor-asesmen.akun',AP='proktor-asesmen.api';
+var AUTH=null,API_MANUAL='';
+try{AUTH=JSON.parse(localStorage.getItem(AK)||'null');if(!AUTH||!AUTH.sesi)AUTH=null}catch(e){AUTH=null}
+try{API_MANUAL=String(localStorage.getItem(AP)||'')}catch(e){}
 var $=function(s,r){return (r||document).querySelector(s)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var pad=function(n){return String(n).padStart(2,'0')};
@@ -136,37 +137,14 @@ var ymd=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.get
 var hhmm=function(d){return pad(d.getHours())+':'+pad(d.getMinutes())};
 var dt=function(t,h){return new Date(t+'T'+(h||'00:00')+':00')};
 var fmtDate=function(t){return dt(t).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
-var uid=function(){return Math.random().toString(36).slice(2,10)};
+var uid=function(){var a=new Uint8Array(6),o='';crypto.getRandomValues(a);for(var i=0;i<6;i++)o+=(a[i]%36).toString(36);return o+Math.random().toString(36).slice(2,8)};
 var CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function genToken(){var a=new Uint32Array(6),o='';(window.crypto||{getRandomValues:function(x){for(var i=0;i<x.length;i++)x[i]=Math.random()*4294967296;}}).getRandomValues(a);for(var i=0;i<6;i++)o+=CH[a[i]%CH.length];return o}
 
-/* ---------- data awal (contoh) ---------- */
-function seed(){
-  var t=new Date(),d0=ymd(t),n=new Date(t.getTime()+86400000),d1=ymd(n);
-  function S(m,k,tg,a,b,s){return {id:uid(),mapel:m,kelas:k,tanggal:tg,mulai:a,selesai:b,
-    linkSoal:'https://example.com/soal/'+s,linkHasil:'https://example.com/hasil/'+s,token:genToken(),tokenAktif:true,bukaMenit:0,sample:true}}
-  return {
-    sessions:[S('Matematika','9',d0,'08:00','09:30','matematika'),S('Bahasa Indonesia','8',d0,'10:00','11:30','bahasa-indonesia'),S('IPA','7A',d1,'08:00','09:30','ipa')],
-    source:''
-  };
-}
-function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.sessions){o.sessions.forEach(function(s){s.kelas=normKelas(s.kelas);delete s.ruang});return o}}}catch(e){}return null}
-var S=load()||seed();
-/* Setiap jadwal mencatat waktu ubah terakhir (m). Jadwal yang dihapus dicatat di S.del. Dua perangkat digabung per jadwal: yang terbaru menang. */
-function sigOf(x){return JSON.stringify([x.mapel,x.kelas,x.tanggal,x.mulai,x.selesai,x.linkSoal,x.linkHasil,x.token,!!x.tokenAktif,!!x.sample])}
-function stamp(now){
-  now=now||new Date().toISOString();var ids={};S.del=S.del||{};
-  S.sessions.forEach(function(x){ids[x.id]=1;var g=sigOf(x);if(!x.m||x._sig!==g){x.m=now;x._sig=g}});
-  (S.prev||Object.keys(ids)).forEach(function(id){if(!ids[id]&&!S.del[id])S.del[id]=now});
-  S.prev=Object.keys(ids);
-}
-function save(keep){
-  if(!keep){S.updated=new Date().toISOString();stamp(S.updated);scheduleSync()}
-  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-}
-function ensureM(){if(S.sessions.some(function(x){return !x.m})||!S.prev){stamp(S.updated||new Date().toISOString());try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}}
-ensureM();
-var ui={urlBad:false,sy:{s:'nokey'},bentrok:null,tab:'ringkasan',form:null,q:'',kelas:'',presSesi:'',big:null,confirmDel:null,loadMsg:null,dlg:null,busy:false,showAll:false};
+/* ---------- data (dari server, bukan dari perangkat) ---------- */
+var S={sessions:[],users:[],rev:-1,updated:''},ME=null;
+function isAdmin(){return !!(ME&&ME.peran==='admin')}
+var ui={tab:'ringkasan',form:null,formMsg:'',big:null,confirmDel:null,dlg:null,busy:false,sy:{s:'busy'},uform:null,uconfirm:null,loginMsg:'',urlBad:false,akunMsg:''};
 
 /* ---------- jadwal untuk browser asesmen & menu aplikasi ---------- */
 var APPS=[];
@@ -192,147 +170,116 @@ function sealLink(token,id,url){
     return crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:new TextEncoder().encode(id)},key,new TextEncoder().encode(url))
   }).then(function(ct){return {s:b64(salt),i:b64(iv),c:b64(ct),n:iter}});
 }
-function buildRepo(){
-  if(!S.updated){S.updated=new Date().toISOString();save(true)}
-  var upd=S.updated,list=S.sessions.filter(function(s){return !s.sample});
-  return Promise.all(list.map(function(s){
-    var o={id:s.id,mapel:s.mapel,kelas:s.kelas,tanggal:s.tanggal,mulai:s.mulai,selesai:s.selesai,bukaMenit:0,linkHasil:s.linkHasil};
-    if(s.tokenAktif&&safeUrl(s.linkSoal))return sealLink(s.token,s.id,s.linkSoal).then(function(b){o.soal=b;return o});
-    return Promise.resolve(o);
-  })).then(function(sessions){return JSON.stringify({updated:upd,sessions:sessions},null,2)});
-}
-function syUrl(){return String(SY.url||ui.apiAuto||window.PROKTOR_API||'').replace(/\/+$/,'')}
+function apiUrl(){return String(API_MANUAL||ui.apiAuto||window.PROKTOR_API||'').replace(/\/+$/,'')}
 function apiDetect(){
   return fetch('ujian/config.js',{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(tx){
     var m=/^\s*apiUrl\s*:\s*['"]([^'"]+)['"]/m.exec(tx);
     if(m&&/^https:\/\//.test(m[1])&&!/GANTI|github\.io/.test(m[1]))ui.apiAuto=m[1];
-  }).catch(function(){}).then(function(){ui.apiTried=true;var e=$('#syUrlRow');if(e)e.hidden=!!syUrl()});
+  }).catch(function(){}).then(function(){ui.apiTried=true});
 }
-function syReady(){return !!(syUrl()&&SY.kunci)}
-function setSy(st,msg){ui.sy={s:st,msg:msg||'',t:new Date()};syShow()}
-function syShow(){
-  var e=$('#syMsg');if(e)e.textContent=syText();
-  var ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
-  if(!ui.form&&!ui.dlg&&!typing)render();
-}
-function jam(d){return d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}
-function syText(){
-  var y=ui.sy||{};
-  if(y.s==='busy')return 'Menyinkronkan dengan GitHub...';
-  if(y.s==='ok')return 'Tersinkron dengan GitHub pukul '+jam(y.t)+'.';
-  if(y.s==='bentrok')return 'Jadwal tidak diunggah karena bentrok. Perbaiki dulu jadwal yang bentrok.';
-  if(y.s==='err')return 'Gagal menyinkronkan: '+y.msg;
-  return 'Belum tersambung. Masukkan kunci proktor satu kali di perangkat ini.';
-}
-function syHost(){try{return new URL(syUrl()).host}catch(e){return syUrl()}}
-function syErr(e){
-  var m=String(e&&e.message);
-  if(/Failed to fetch|NetworkError|Load failed/i.test(m)||e.status===405||e.status===404&&!/Aksi tidak dikenal/.test(m)){
-    if(!navigator.onLine)return 'tidak ada koneksi internet.';
-    ui.urlBad=true;var r=$('#syUrlRow');if(r)r.hidden=false;
-    return 'alamat Worker ujian tidak benar atau tidak terjangkau ('+syHost()+'). Isi alamat Worker ujian yang berakhiran workers.dev, bukan alamat github.io.';
-  }
-  if(/Aksi tidak dikenal/.test(m))return 'Worker ujian belum diperbarui. Ganti kodenya dengan worker-ujian.js terbaru lalu Deploy.';
-  return m;
-}
+function apiHost(){try{return new URL(apiUrl()).host}catch(e){return apiUrl()}}
 function isNet(e){return /Failed to fetch|NetworkError|Load failed/i.test(String(e&&e.message))}
 /* Membedakan alamat Worker yang salah dari Worker yang ada tetapi ditolak peramban (CORS) atau sedang galat */
-function syProbe(){
+function apiProbe(){
   if(!navigator.onLine)return Promise.resolve('Tidak ada koneksi internet.');
-  ui.urlBad=true;var r=$('#syUrlRow');if(r)r.hidden=false;
-  return fetch(syUrl()+'/',{mode:'no-cors',cache:'no-store'}).then(function(){
-    return 'Worker ujian ada ('+syHost()+') tetapi jawabannya ditolak peramban atau Worker sedang galat. Di Cloudflare, variabel UJIAN_ORIGIN harus tepat https://nexalone.github.io (tanpa garis miring, titik, atau nama folder). Lalu Deploy ulang dan tekan Coba lagi.';
+  ui.urlBad=true;
+  return fetch(apiUrl()+'/',{mode:'no-cors',cache:'no-store'}).then(function(){
+    return 'Worker ujian ada ('+apiHost()+') tetapi jawabannya ditolak peramban atau Worker sedang galat. Di Cloudflare, variabel UJIAN_ORIGIN harus tepat https://nexalone.github.io (tanpa garis miring, titik, atau nama folder). Lalu Deploy ulang dan coba lagi.';
   },function(){
-    return 'Alamat Worker ujian tidak ditemukan ('+syHost()+'). Salin alamat persis dari halaman Worker di Cloudflare, tempel di kolom Alamat Worker ujian (menu Sinkronisasi), lalu tekan UNGGAH KE GITHUB.';
+    return 'Alamat Worker ujian tidak ditemukan ('+apiHost()+'). Salin alamat persis dari halaman Worker di Cloudflare dan isi pada kolom Alamat Worker ujian.';
   });
 }
-function syPost(aksi,body){
-  return fetch(syUrl()+'/api/'+aksi,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){
-    return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var e=new Error(j.galat||('Server menolak ('+r.status+')'));e.status=r.status;throw e}return j})});
+function api(aksi,body){
+  if(!apiUrl())return Promise.reject(Object.assign(new Error('Alamat Worker ujian belum diketahui. Isi pada kolom Alamat Worker ujian.'),{status:0}));
+  var b=Object.assign({},body||{});if(AUTH)b.sesi=AUTH.sesi;
+  return fetch(apiUrl()+'/api/'+aksi,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)}).then(function(r){
+    return r.json().catch(function(){return {}}).then(function(j){
+      if(!r.ok){var e=new Error(j.galat||('Server menolak ('+r.status+')'));e.status=r.status;
+        if(r.status===401&&AUTH&&aksi!=='masuk'){keluar('Sesi berakhir. Silakan masuk lagi.')}
+        if(r.status===405||r.status===404&&!j.galat)e.message='Alamat Worker ujian tidak benar ('+apiHost()+'). Isi alamat yang berakhiran workers.dev.';
+        if(/Aksi tidak dikenal/.test(e.message))e.message='Worker ujian belum diperbarui. Ganti kodenya dengan worker-ujian.js terbaru lalu Deploy.';
+        throw e}
+      return j})});
 }
-function syStore(){try{localStorage.setItem(SYK,JSON.stringify({url:SY.url,kunci:SY.kunci}))}catch(e){}}
-/* Data lengkap proktor (token dan tautan soal) dienkripsi di peramban dengan kunci proktor. Worker dan GitHub hanya menyimpan teks acak. */
-function encState(pw){
-  var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iter=200000;
-  return deriveKey(pw,salt,iter).then(function(key){
-    return crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:new TextEncoder().encode('proktor-data')},key,new TextEncoder().encode(JSON.stringify(S)))
-  }).then(function(ct){return {s:b64(salt),i:b64(iv),c:b64(ct),n:iter}});
+function pesanGalat(e){return isNet(e)?apiProbe():Promise.resolve(e.message)}
+function jam(d){return d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}
+function simpanAuth(){try{if(AUTH)localStorage.setItem(AK,JSON.stringify(AUTH));else localStorage.removeItem(AK)}catch(e){}}
+function keluar(pesan){
+  AUTH=null;ME=null;S={sessions:[],users:[],rev:-1,updated:''};simpanAuth();
+  ui.form=null;ui.dlg=null;ui.uform=null;ui.tab='ringkasan';ui.loginMsg=pesan||'';render();
 }
-function ub64(t){var b=atob(t),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-function decState(pw,w){
-  return deriveKey(pw,ub64(w.s),w.n||200000).then(function(key){
-    return crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(w.i),additionalData:new TextEncoder().encode('proktor-data')},key,ub64(w.c))
-  }).then(function(pt){return JSON.parse(new TextDecoder().decode(pt))});
+var BATAS=20;
+function sekarangSrv(){return Date.now()+(S.off||0)}
+function sisaMenit(x){return Math.ceil((BATAS*60000-(sekarangSrv()-Date.parse(x.dibuat||0)))/60000)}
+/* Admin boleh semuanya. Petugas hanya jadwal buatannya sendiri, sampai 20 menit setelah dibuat (server yang memutuskan). */
+function bolehUbah(x){
+  if(!x)return false;if(isAdmin())return true;
+  return !!(ME&&x.oleh===ME.u&&x.dibuat&&sisaMenit(x)>0);
 }
-/* ---- gabung data dua perangkat ---- */
-function canon(st){
-  var l=(st.sessions||[]).filter(function(x){return !x.sample}).map(function(x){return [x.id,x.mapel,x.kelas,x.tanggal,x.mulai,x.selesai,x.linkSoal||'',x.linkHasil||'',x.token,!!x.tokenAktif,x.m||'']}).sort(function(a,b){return a[0]<b[0]?-1:1});
-  var d=Object.keys(st.del||{}).sort().map(function(k){return [k,st.del[k]]});
-  return JSON.stringify([l,d]);
+function adopt(j){
+  if(j.sekarang)S.off=j.sekarang-Date.now();if(j.batasMenit)BATAS=j.batasMenit;
+  if(j.sama)return false;
+  S.sessions=(j.sessions||[]).map(function(x){x.kelas=normKelas(x.kelas);return x});S.users=j.users||[];S.rev=j.rev;S.updated=j.updated||'';
+  if(j.saya){ME=j.saya;if(AUTH){AUTH.u=ME.u;AUTH.nama=ME.nama;AUTH.peran=ME.peran;AUTH.utama=ME.utama;simpanAuth()}}
+  return true;
 }
-function mergeInto(R){
-  var map={},del={},cut=new Date(Date.now()-60*864e5).toISOString();
-  [R.del||{},S.del||{}].forEach(function(o){Object.keys(o).forEach(function(id){if(o[id]>cut&&(!del[id]||del[id]<o[id]))del[id]=o[id]})});
-  function put(x){if(x.sample)return;var c=map[x.id];if(!c||(x.m||'')>(c.m||''))map[x.id]=x}
-  (R.sessions||[]).forEach(function(x){x.kelas=normKelas(x.kelas);put(x)});S.sessions.forEach(put);
-  var out=[];Object.keys(map).forEach(function(id){var x=map[id];if(del[id]&&del[id]>=(x.m||''))return;out.push(x)});
-  if(!out.length)out=S.sessions.filter(function(x){return x.sample});
-  S.sessions=out;S.del=del;S.prev=out.map(function(x){return x.id});
-  var u=[R.updated||'',S.updated||''].sort().pop();S.updated=u||new Date().toISOString();
+function setSy(st,msg){ui.sy={s:st,msg:msg||'',t:new Date()}}
+function statusTxt(){
+  var y=ui.sy||{};
+  if(y.s==='ok')return 'Tersinkron dengan GitHub pukul '+jam(y.t)+'.';
+  if(y.s==='busy')return 'Menyinkronkan...';
+  return '';
 }
-/* ---- bentrok kelas dan waktu ---- */
+/* ambil jadwal terbaru dari server (semua yang sudah masuk melihat data yang sama) */
+function refresh(){
+  if(!AUTH||ui.refBusy)return Promise.resolve();
+  ui.refBusy=true;
+  return api('ambil',{rev:S.rev}).then(function(j){
+    var ubah=adopt(j);setSy('ok');
+    var ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+    if((ubah||!isAdmin())&&!ui.form&&!ui.uform&&!ui.dlg&&!typing)render();
+    else if(!ui.form&&!ui.dlg&&!typing){var e=$('#stat');if(e)e.textContent=statusTxt()}
+  },function(e){
+    if(!AUTH)return;
+    return pesanGalat(e).then(function(t){setSy('err',t);if(!ui.form&&!ui.dlg)render()});
+  }).then(function(){ui.refBusy=false});
+}
+function mulaiSesi(){ui.refBusy=false;setSy('busy');render();refresh()}
+/* ---- bentrok (pemeriksaan awal di layar; server yang menentukan) ---- */
 function kelasToks(k){return String(k||'').split(/[,;]/).map(normKelas).filter(Boolean)}
 function kelasBentrok(a,b){
   var A=kelasToks(a),B=kelasToks(b);
   return A.some(function(x){return B.some(function(y){
     return x===y||(/^\d+$/.test(x)&&new RegExp('^'+x+'[A-Z]').test(y))||(/^\d+$/.test(y)&&new RegExp('^'+y+'[A-Z]').test(x))})});
 }
-function cariBentrok(){
-  var l=S.sessions.filter(function(x){return !x.sample}),out=[];
-  for(var i=0;i<l.length;i++)for(var j=i+1;j<l.length;j++){
-    var a=l[i],b=l[j];
-    if(a.tanggal===b.tanggal&&a.mulai<b.selesai&&b.mulai<a.selesai&&kelasBentrok(a.kelas,b.kelas))
-      out.push(a.mapel+' ('+a.kelas+', '+a.mulai+'-'+a.selesai+') dengan '+b.mapel+' ('+b.kelas+', '+b.mulai+'-'+b.selesai+') pada '+fmtDate(a.tanggal));
-  }
-  return out;
+function bentrokDengan(d){
+  return S.sessions.filter(function(o){return o.id!==d.id&&o.tanggal===d.tanggal&&o.mulai<d.selesai&&d.mulai<o.selesai&&kelasBentrok(o.kelas,d.kelas)});
 }
-/* ---- sinkron otomatis ---- */
-function scheduleSync(){clearTimeout(ui.syncT);if(!syReady())return;ui.syncT=setTimeout(function(){syncAuto()},2000)}
-function syncAuto(){
-  if(!syReady()){ui.sy={s:'nokey'};syShow();return Promise.resolve()}
-  if(ui.syncBusy){ui.syncAgain=true;return Promise.resolve()}
-  ui.syncBusy=true;var tries=0,before=canon(S);
-  if(ui.sy.s!=='ok')setSy('busy');
-  function once(){
-    return syPost('proktorAmbil',{kunci:SY.kunci}).then(function(j){
-      if(!j.kosong&&!(j.data&&j.data.c))throw new Error('Jawaban Worker tidak dikenal. Ganti kode Worker ujian dengan worker-ujian.js terbaru lalu Deploy.');
-      var p=j.kosong?Promise.resolve(null):decState(SY.kunci,j.data).then(function(o){S.rev=j.data.rev;return o},function(){throw new Error('Data di GitHub tidak bisa dibuka dengan kunci ini. Pakai kunci yang sama dengan perangkat utama.')});
-      return p.then(function(R){
-        if(R)mergeInto(R);
-        save(true);
-        var real=S.sessions.some(function(x){return !x.sample});
-        if(!real||(R&&canon(S)===canon(R))){ui.bentrok=null;return}
-        var bt=cariBentrok();
-        if(bt.length){ui.bentrok=bt;return 'bentrok'}
-        ui.bentrok=null;
-        return Promise.all([buildRepo(),encState(SY.kunci)]).then(function(r){
-          return syPost('jadwalTerbit',{kunci:SY.kunci,isi:r[0],data:r[1],dasar:S.rev||0})
-        }).then(function(j2){S.rev=j2.rev;save(true)},function(e){if(e.status===409&&tries++<2)return once();throw e});
-      });
-    });
-  }
-  return once().then(function(r){
-    setSy(r==='bentrok'?'bentrok':'ok');
-    if(canon(S)!==before&&!ui.form)render();
-  },function(e){
-    if(e.status===403){SY.kunci='';syStore();ui.sy={s:'nokey'};ui.syNote='Kunci proktor salah.';syShow();return}
-    if(isNet(e))return syProbe().then(function(t){setSy('err',t)});
-    setSy('err',syErr(e));
-  }).then(function(){ui.syncBusy=false;if(ui.syncAgain){ui.syncAgain=false;scheduleSync()}});
+/* ---- simpan ke server ---- */
+function bangunItem(d){
+  var it={id:d.id,mapel:d.mapel,kelas:d.kelas,tanggal:d.tanggal,mulai:d.mulai,selesai:d.selesai,linkSoal:d.linkSoal||'',linkHasil:d.linkHasil||'',token:d.token,tokenAktif:!!d.tokenAktif};
+  if(it.tokenAktif&&safeUrl(it.linkSoal))return sealLink(it.token,it.id,it.linkSoal).then(function(g){it.seg=g;return it});
+  return Promise.resolve(it);
 }
+function kirim(aksi,body,ok){
+  if(ui.busy)return Promise.resolve(false);
+  ui.busy=true;
+  return api(aksi,body).then(function(j){
+    adopt(j);setSy('ok');ui.busy=false;
+    if(j.terbit===false)toast('Tersimpan, tetapi belum terbit ke GitHub. Admin dapat menekan Terbitkan ulang di menu Akun.');
+    else if(ok)toast(ok);
+    return j;
+  },function(e){ui.busy=false;return pesanGalat(e).then(function(t){throw new Error(t)})});
+}
+function simpanItem(d,baru){
+  return bangunItem(d).then(function(it){
+    return baru?kirim('jadwalTambah',{item:it},'Jadwal tersimpan dan terbit ke GitHub'):kirim('jadwalUbah',{id:d.id,item:it},'Perubahan tersimpan dan terbit ke GitHub');
+  });
+}
+function galatToast(e){toast(e.message||'Gagal menyimpan');render()}
 function loadExternal(){
   if(Array.isArray(window.APLIKASI))APPS=window.APLIKASI.filter(function(x){return x&&x.nama&&x.url&&!/^\s*(javascript|data):/i.test(x.url)});
-  apiDetect().then(function(){syncAuto()});
+  apiDetect().then(function(){if(AUTH)mulaiSesi();else render()});
 }
 function appsBar(){
   if(!APPS.length)return '';
@@ -342,13 +289,9 @@ function appsBar(){
 }
 function dirtyNotice(){return ''}
 function syNotice(){
-  var y=ui.sy||{},h='';
-  if(y.s==='nokey')h+='<div class="notice warn"><span>'+esc(ui.syNote||'Perangkat ini belum tersambung ke GitHub, jadi jadwal belum tersinkron. Masukkan kunci proktor satu kali.')+'</span><button class="btn sm" data-act="backup">SAMBUNGKAN</button></div>';
-  else if(y.s==='err')h+='<div class="notice warn"><span>Gagal menyinkronkan: '+esc(y.msg)+'</span><button class="btn sm" data-act="syncNow">Coba lagi</button></div>';
-  var bk=cariBentrok();
-  if(bk.length)h+='<div class="notice warn" style="display:block"><b>Ada jadwal yang bentrok (kelas dan waktu sama), jadi tidak diunggah.</b><ul style="margin:6px 0 0;padding-left:18px">'+bk.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul><div class="small" style="margin-top:6px">Ubah salah satu jadwal, lalu unggahan berjalan otomatis.</div></div>';
-  if(y.s==='ok'||y.s==='busy')h+='<div class="muted small" style="margin:-4px 0 10px;text-align:right">'+esc(syText())+'</div>';
-  return h;
+  var y=ui.sy||{};
+  if(y.s==='err')return '<div class="notice warn"><span>Gagal menyinkronkan: '+esc(y.msg)+'</span><button class="btn sm" data-act="syncNow">Coba lagi</button></div>';
+  return '<div class="muted small" id="stat" style="margin:-4px 0 10px;text-align:right">'+esc(statusTxt())+'</div>';
 }
 
 /* ---------- logika waktu ---------- */
@@ -368,7 +311,6 @@ function human(ms){var m=Math.max(0,Math.round(ms/60000)),d=Math.floor(m/1440),h
   return (d?d+' hari ':'')+(h?h+' jam ':'')+(m||(!d&&!h)?m+' menit':'')}
 function focusSession(now){var all=sorted(),i;for(i=0;i<all.length;i++)if(sStatus(all[i],now)==='live')return all[i];
   for(i=0;i<all.length;i++)if(sStatus(all[i],now)==='soon')return all[i];return null}
-function hasSample(){return S.sessions.some(function(s){return s.sample})}
 
 /* ---------- util UI ---------- */
 var toastT;
@@ -382,16 +324,31 @@ function openBtn(u,txt){var s=safeUrl(u);return s?'<a class="btn sm" href="'+esc
 
 /* ---------- render ---------- */
 var TABS=[['ringkasan','Ringkasan'],['jadwal','Jadwal'],['token','Token'],['tautan','Soal & Hasil']];
+function vLogin(){
+  var showUrl=!apiUrl()||ui.urlBad;
+  return '<header class="top"><div><h1>Proktor Asesmen</h1><div class="sub">Panel pengawas ujian: jadwal, token, serta tautan soal dan hasil</div></div></header>'+appsBar()+
+    '<form class="f panel" id="lform" style="max-width:460px;margin:24px auto">'+
+    '<h2 class="full" style="margin:0">Masuk</h2>'+
+    '<p class="muted small full" style="margin:0">Gunakan akun dari admin. Jadwal yang tampil sama di semua perangkat setelah masuk.</p>'+
+    (showUrl?'<label class="fld full">Alamat Worker ujian<input type="text" id="l_api" autocomplete="off" value="'+esc(apiUrl())+'" placeholder="https://ujian.NAMA.workers.dev"></label>':'')+
+    '<label class="fld full">Nama pengguna<input type="text" id="l_u" autocomplete="username" autocapitalize="none" spellcheck="false" required value="'+esc(ui.loginU||'')+'"></label>'+
+    '<label class="fld full">Kata sandi<input type="password" id="l_p" autocomplete="current-password" required></label>'+
+    (ui.loginMsg?'<div class="notice warn full" id="lmsg" role="alert"><span>'+esc(ui.loginMsg)+'</span></div>':'<div id="lmsg" class="full"></div>')+
+    '<div class="full row"><button class="btn primary" type="submit" id="l_go">MASUK</button></div>'+
+    '<p class="muted small full" style="margin:0">Admin utama memakai nama pengguna <b>admin</b>. Kata sandinya adalah PROKTOR_KEY yang diisi di Cloudflare.</p></form>';
+}
 function render(){
   var now=new Date();
+  if(!AUTH){$('#app').innerHTML=vLogin();renderOverlay();return}
   var h='<header class="top"><div><h1>Proktor Asesmen</h1><div class="sub">Panel pengawas ujian: jadwal, token, serta tautan soal dan hasil</div></div>'+
     '<div class="clock"><b id="clk">'+hhmm(now)+':'+pad(now.getSeconds())+'</b><span>'+esc(now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</span></div></header>';
   h+=appsBar();
-  h+='<nav class="tabs" role="tablist">'+TABS.map(function(t){return '<button role="tab" aria-selected="'+(ui.tab===t[0])+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+
-    '<button data-act="backup" style="margin-left:auto">Sinkronisasi</button></nav>';
-  if(hasSample())h+='<div class="notice warn"><span>Jadwal yang tampil sekarang masih contoh. Ubah atau tambahkan jadwal sesuai kebutuhan.</span><button class="btn sm" data-act="clearSample">Hapus data contoh</button></div>';
+  var tabs=TABS.slice();if(isAdmin())tabs.push(['pengguna','Pengguna']);
+  if(!tabs.some(function(t){return t[0]===ui.tab}))ui.tab='ringkasan';
+  h+='<nav class="tabs" role="tablist">'+tabs.map(function(t){return '<button role="tab" aria-selected="'+(ui.tab===t[0])+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+
+    '<button data-act="akun" style="margin-left:auto">'+esc((ME&&ME.nama)||AUTH.nama||AUTH.u||'Akun')+' &middot; '+(isAdmin()?'Admin':'Petugas')+'</button></nav>';
   h+=syNotice();
-  h+=({ringkasan:vRingkasan,jadwal:vJadwal,token:vToken,tautan:vTautan})[ui.tab](now);
+  h+=({ringkasan:vRingkasan,jadwal:vJadwal,token:vToken,tautan:vTautan,pengguna:vPengguna})[ui.tab](now);
   $('#app').innerHTML=h;
   renderOverlay();
 }
@@ -430,14 +387,15 @@ function itemRow(s,now,actions){
   return '<div class="item"><div><div class="row"><h3>'+esc(s.mapel)+'</h3>'+pillS(s,now)+'</div>'+
     '<div class="meta"><span>'+s.mulai+' - '+s.selesai+'</span>'+(s.kelas?'<span>Kelas '+esc(s.kelas)+'</span>':'')+
     '</div></div>'+
-    (actions?'<div class="row">'+(ui.confirmDel===s.id?
+    (actions&&bolehUbah(s)?'<div class="row">'+(!isAdmin()?'<span class="muted small">bisa diubah '+sisaMenit(s)+' menit lagi</span>':'')+(ui.confirmDel===s.id?
       '<button class="btn sm danger" data-act="delYes" data-id="'+s.id+'">Ya, hapus</button><button class="btn sm" data-act="delNo">Batal</button>':
       '<button class="btn sm" data-act="edit" data-id="'+s.id+'">Ubah</button><button class="btn sm danger" data-act="del" data-id="'+s.id+'">Hapus</button>')+'</div>':
       '<div class="row">'+pillT(s,now)+'</div>')+'</div>';
 }
 
 function vJadwal(now){
-  var h=dirtyNotice()+'<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Jadwal ujian</h2>'+(ui.form?'':'<button class="btn primary" data-act="add">Tambah jadwal</button>')+'</div>';
+  var h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Jadwal ujian</h2>'+(ui.form?'':'<button class="btn primary" data-act="add">Tambah jadwal</button>')+'</div>';
+  if(!isAdmin()&&!ui.form)h+='<div class="muted small" style="margin:-6px 0 12px">Petugas dapat menambah jadwal dan mengubah atau menghapus jadwal buatannya sendiri sampai '+BATAS+' menit setelah dibuat. Setelah itu perubahan dilakukan oleh admin.</div>';
   if(ui.form){
     var f=ui.form,isNew=!f.id;
     h+='<form class="f panel" id="sform" data-id="'+esc(f.id||'')+'">'+
@@ -448,7 +406,7 @@ function vJadwal(now){
       '<label class="fld">Selesai<input type="time" id="f_selesai" required value="'+esc(f.selesai)+'"></label>'+
       '<label class="fld full">Tautan soal<input type="url" id="f_linkSoal" value="'+esc(f.linkSoal)+'" placeholder="https://"></label>'+
       '<label class="fld full">Tautan hasil<input type="url" id="f_linkHasil" value="'+esc(f.linkHasil)+'" placeholder="https://"></label>'+
-      '<div class="full row"><button class="btn primary" type="submit">'+(isNew?'Simpan jadwal':'Simpan perubahan')+'</button><button class="btn" type="button" data-act="cancel">Batal</button></div></form>';
+      (ui.formMsg?'<div class="notice warn full" role="alert"><span>'+esc(ui.formMsg)+'</span></div>':'')+'<div class="full row"><button class="btn primary" type="submit">'+(isNew?'Simpan jadwal':'Simpan perubahan')+'</button><button class="btn" type="button" data-act="cancel">Batal</button></div></form>';
   }
   var all=sorted();
   if(!all.length)return h+'<div class="panel empty">Belum ada jadwal. Tambahkan jadwal ujian pertama.</div>';
@@ -463,16 +421,16 @@ function vJadwal(now){
 function vToken(now){
   var all=sorted();
   if(!all.length)return '<div class="panel empty">Buat jadwal dulu untuk mengatur token.</div>';
-  var h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Token masuk ujian</h2><span class="muted small">Siswa memakai token ini untuk membuka soal di browser asesmen. Token berlaku mulai waktu buka sampai ujian selesai. Setelah token atau tautan soal diubah, simpan jadwal ke GitHub lagi.</span></div><div class="list">';
+  var h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Token masuk ujian</h2><span class="muted small">Siswa memakai token ini untuk membuka soal di browser asesmen. Token berlaku mulai jadwal dimulai sampai ujian selesai. Perubahan token tersimpan dan terbit ke GitHub otomatis.</span></div><div class="list">';
   all.forEach(function(s){
     h+='<div class="panel"><div class="between"><div><div class="row"><h3>'+esc(s.mapel)+'</h3>'+pillS(s,now)+pillT(s,now)+'</div>'+
       '<div class="muted small" style="margin-top:2px">'+esc(fmtDate(s.tanggal))+', '+s.mulai+' - '+s.selesai+'</div></div>'+
       '<span class="token" style="font-size:1.8rem">'+esc(s.token)+'</span></div>'+
       '<div class="row" style="margin-top:12px">'+
-      '<label class="row small"><input type="checkbox" data-act="tokAktif" data-id="'+s.id+'"'+(s.tokenAktif?' checked':'')+'> Token aktif</label>'+
+      '<label class="row small"><input type="checkbox" data-act="tokAktif" data-id="'+s.id+'"'+(s.tokenAktif?' checked':'')+(bolehUbah(s)?'':' disabled')+'> Token aktif</label>'+
       '<span style="flex:1"></span>'+
       '<button class="btn sm" data-act="copyTok" data-id="'+s.id+'">Salin</button>'+
-      '<button class="btn sm" data-act="regen" data-id="'+s.id+'">Acak ulang</button>'+
+      (bolehUbah(s)?'<button class="btn sm" data-act="regen" data-id="'+s.id+'">Acak ulang</button>':'')+
       '<button class="btn sm" data-act="big" data-id="'+s.id+'">Layar penuh</button></div></div>';
   });
   return h+'</div>';
@@ -481,18 +439,39 @@ function vToken(now){
 function vTautan(now){
   var all=sorted();
   if(!all.length)return '<div class="panel empty">Belum ada jadwal. Tautan soal dan hasil diatur per sesi ujian.</div>';
-  var h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Tautan soal dan hasil</h2><span class="muted small">Ubah tautan langsung di kolom, tersimpan otomatis.</span></div>'+
+  var h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Tautan soal dan hasil</h2><span class="muted small">'+(isAdmin()?'Ubah tautan langsung di kolom, tersimpan dan terbit otomatis.':'Tautan hanya dapat diubah admin, atau petugas untuk jadwal buatannya sendiri dalam '+BATAS+' menit.')+'</span></div>'+
     '<div class="tbl"><table><thead><tr><th>Ujian</th><th>Tautan soal</th><th></th><th>Tautan hasil</th><th></th></tr></thead><tbody>';
   all.forEach(function(s){
     h+='<tr><td><b>'+esc(s.mapel)+'</b><div class="muted small">'+esc(s.tanggal)+' &middot; '+s.mulai+'</div></td>'+
-      '<td><input type="url" data-act="link" data-k="linkSoal" data-id="'+s.id+'" value="'+esc(s.linkSoal)+'" placeholder="https://" aria-label="Tautan soal '+esc(s.mapel)+'"></td>'+
+      '<td><input type="url" data-act="link" data-k="linkSoal" data-id="'+s.id+'" value="'+esc(s.linkSoal)+'"'+(bolehUbah(s)?'':' readonly')+' placeholder="https://" aria-label="Tautan soal '+esc(s.mapel)+'"></td>'+
       '<td><div class="row" style="flex-wrap:nowrap">'+openBtn(s.linkSoal,'Buka')+'<button class="btn sm" data-act="copyLink" data-k="linkSoal" data-id="'+s.id+'">Salin</button></div></td>'+
-      '<td><input type="url" data-act="link" data-k="linkHasil" data-id="'+s.id+'" value="'+esc(s.linkHasil)+'" placeholder="https://" aria-label="Tautan hasil '+esc(s.mapel)+'"></td>'+
+      '<td><input type="url" data-act="link" data-k="linkHasil" data-id="'+s.id+'" value="'+esc(s.linkHasil)+'"'+(bolehUbah(s)?'':' readonly')+' placeholder="https://" aria-label="Tautan hasil '+esc(s.mapel)+'"></td>'+
       '<td><div class="row" style="flex-wrap:nowrap">'+openBtn(s.linkHasil,'Buka')+'<button class="btn sm" data-act="copyLink" data-k="linkHasil" data-id="'+s.id+'">Salin</button></div></td></tr>';
   });
   return h+'</tbody></table></div>';
 }
 
+function vPengguna(){
+  var u=ui.uform,h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Pengguna</h2>'+(u?'':'<button class="btn primary" data-act="uadd">Tambah pengguna</button>')+'</div>'+
+    '<div class="muted small" style="margin:-6px 0 12px">Admin mengatur semuanya. Petugas hanya dapat menambah jadwal. Admin utama (pengguna admin) memakai PROKTOR_KEY di Cloudflare.</div>';
+  if(u){
+    h+='<form class="f panel" id="uform" data-edit="'+(u.edit?'1':'')+'">'+
+      '<label class="fld">Nama pengguna<input type="text" id="u_u" required value="'+esc(u.u)+'"'+(u.edit?' readonly':'')+' autocomplete="off" autocapitalize="none" placeholder="huruf kecil, angka, titik"></label>'+
+      '<label class="fld">Nama lengkap<input type="text" id="u_nama" required value="'+esc(u.nama)+'" autocomplete="off" placeholder="mis. Pak Budi"></label>'+
+      '<label class="fld">Peran<select id="u_peran"><option value="petugas"'+(u.peran==='petugas'?' selected':'')+'>Petugas (menambah jadwal)</option><option value="admin"'+(u.peran==='admin'?' selected':'')+'>Admin (semua wewenang)</option></select></label>'+
+      '<label class="fld">Kata sandi'+(u.edit?' baru':'')+'<input type="password" id="u_sandi" autocomplete="new-password"'+(u.edit?'':' required')+' minlength="8" placeholder="'+(u.edit?'kosongkan jika tidak diganti':'minimal 8 karakter')+'"></label>'+
+      (ui.formMsg?'<div class="notice warn full" role="alert"><span>'+esc(ui.formMsg)+'</span></div>':'')+
+      '<div class="full row"><button class="btn primary" type="submit">Simpan pengguna</button><button class="btn" type="button" data-act="ucancel">Batal</button></div></form>';
+  }
+  h+='<div class="tbl"><table><thead><tr><th>Nama pengguna</th><th>Nama</th><th>Peran</th><th></th></tr></thead><tbody>'+
+    '<tr><td><b>admin</b></td><td>Admin utama</td><td>Admin</td><td class="muted small">diatur di Cloudflare</td></tr>'+
+    S.users.map(function(x){return '<tr><td><b>'+esc(x.u)+'</b></td><td>'+esc(x.nama)+'</td><td>'+(x.peran==='admin'?'Admin':'Petugas')+'</td><td><div class="row" style="flex-wrap:nowrap">'+
+      (ui.uconfirm===x.u?'<button class="btn sm danger" data-act="udelYes" data-u="'+esc(x.u)+'">Ya, hapus</button><button class="btn sm" data-act="udelNo">Batal</button>':
+      '<button class="btn sm" data-act="uedit" data-u="'+esc(x.u)+'">Ubah</button><button class="btn sm danger" data-act="udel" data-u="'+esc(x.u)+'">Hapus</button>')+'</div></td></tr>'}).join('')+
+    '</tbody></table></div>';
+  return h;
+}
+function sesiLama(){try{var o=JSON.parse(localStorage.getItem(OLDKEY)||'null');return ((o&&o.sessions)||[]).filter(function(x){return x&&!x.sample&&x.id&&x.mapel})}catch(e){return []}}
 function renderOverlay(){
   var old=$('#ov');if(old)old.remove();
   var old2=$('#dlg');if(old2)old2.remove();
@@ -502,25 +481,20 @@ function renderOverlay(){
       d.innerHTML='<div style="opacity:.8">'+esc(s.mapel)+' &middot; '+s.mulai+' - '+s.selesai+'</div><div>Token masuk ujian</div><div class="token">'+esc(s.token)+'</div><div>'+esc(tokenState(s,now).t)+'</div><button class="btn" data-act="closeBig">Tutup</button>';
       document.body.appendChild(d);}
   }
-  if(ui.dlg==='backup'){
+  if(ui.dlg==='akun'&&AUTH){
     var d2=document.createElement('div');d2.className='dlg';d2.id='dlg';
-    var ex=ui.exportTxt;
-    d2.innerHTML='<div class="panel"><h2>Unggah jadwal ke GitHub</h2>'+
-      '<p class="muted small" style="margin-top:0">Jadwal tersinkron otomatis di semua perangkat yang membuka aplikasi ini. Masukkan kunci proktor satu kali di setiap perangkat. Kunci tersimpan di perangkat itu saja. Jadwal yang bentrok (kelas dan waktu sama) tidak akan diunggah.</p>'+
-      '<label class="fld" id="syUrlRow"'+(!ui.urlBad&&(syUrl()||!ui.apiTried)?' hidden':'')+'>Alamat Worker ujian<input type="text" id="syUrl" autocomplete="off" value="'+esc(syUrl())+'" placeholder="https://ujian.NAMA.workers.dev"></label>'+
-      (SY.kunci?'<p class="small" style="margin:8px 0"><span class="pill ok">Kunci tersimpan di perangkat ini</span></p>':'<label class="fld">Kunci proktor<input type="password" id="syKey" autocomplete="off" value="" placeholder="Kunci proktor"></label>')+
-      '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="sySave">UNGGAH KE GITHUB</button>'+(SY.kunci?'<button class="btn" data-act="syForget">Lepas kunci dari perangkat ini</button>':'')+'<span style="flex:1"></span><button class="btn" data-act="closeDlg">Tutup</button></div>'+
-      '<p class="muted small" id="syMsg" style="margin:8px 0 0" role="status">'+esc(syText())+'</p>'+
-      '<p class="muted small" style="margin:10px 0 0">Data jadwal, token, dan tautan soal di GitHub tersimpan terenkripsi dengan kunci proktor, jadi pakai kunci yang panjang (minimal 12 karakter).</p>'+
-      '<details style="margin-top:18px"><summary class="small" style="cursor:pointer">Cara manual dan cadangan</summary>'+
-      '<ol style="padding-left:18px;margin:12px 0">'+
-      '<li>Tekan <b>Unduh jadwal-ujian.json</b>.</li>'+
-      '<li>Di repositori GitHub, buka folder <b>data</b>, pilih Add file, Upload files, lalu unggah berkas tadi (menggantikan yang lama).</li></ol>'+
-      '<div class="row"><button class="btn" data-act="dlExport"'+(ex?'':' disabled')+'>'+(ex?'Unduh jadwal-ujian.json':'Menyiapkan berkas...')+'</button><button class="btn" data-act="exCopy"'+(ex?'':' disabled')+'>Salin isi</button></div>'+
-      '<p class="muted small">Tautan soal ikut tersimpan dalam keadaan terkunci dan hanya terbuka dengan token yang benar. Token tidak ikut disimpan.</p>'+
-      '<h3 style="margin:18px 0 6px">Cadangan perangkat ini</h3><p class="muted small" style="margin-top:0">Jadwal, token, dan tautan soal hanya tersimpan di peramban ini. Salin teks di bawah dan simpan di tempat aman. Untuk memulihkan di perangkat lain, tempel lalu tekan Pulihkan.</p>'+
-      '<textarea id="bk" style="min-height:90px">'+esc(JSON.stringify(S))+'</textarea>'+
-      '<div class="row" style="margin-top:10px"><button class="btn" data-act="bkCopy">Salin cadangan</button><button class="btn" data-act="bkRestore">Pulihkan</button></div></details></div>';
+    var lama=isAdmin()?sesiLama().length:0;
+    d2.innerHTML='<div class="panel"><h2>Akun</h2>'+
+      '<p style="margin:0 0 4px"><b>'+esc((ME&&ME.nama)||AUTH.u)+'</b> &middot; '+(isAdmin()?'Admin':'Petugas')+'</p>'+
+      '<p class="muted small" style="margin:0 0 12px">Masuk sebagai '+esc(AUTH.u)+'. Jadwal tersimpan di server dan GitHub, bukan di perangkat ini, jadi sama di semua perangkat.</p>'+
+      (ME&&ME.utama?'<p class="muted small">Kata sandi admin utama diubah lewat PROKTOR_KEY di Cloudflare.</p>':
+      '<form id="pform" class="f"><label class="fld full">Kata sandi lama<input type="password" id="p_lama" autocomplete="current-password" required></label>'+
+      '<label class="fld full">Kata sandi baru<input type="password" id="p_baru" autocomplete="new-password" required minlength="8" placeholder="minimal 8 karakter"></label>'+
+      '<div class="full row"><button class="btn" type="submit">Ganti kata sandi</button></div></form>')+
+      '<p class="muted small" id="akunMsg" role="status" style="margin:8px 0 0">'+esc(ui.akunMsg||'')+'</p>'+
+      (isAdmin()?'<div class="row" style="margin-top:12px"><button class="btn" data-act="terbitUlang">Terbitkan ulang ke GitHub</button>'+
+        (lama?'<button class="btn" data-act="impor">Impor '+lama+' jadwal dari perangkat ini</button>':'')+'</div>':'')+
+      '<div class="row" style="margin-top:16px"><button class="btn danger" data-act="keluar">Keluar</button><span style="flex:1"></span><button class="btn" data-act="closeDlg">Tutup</button></div></div>';
     document.body.appendChild(d2);
   }
 }
@@ -529,36 +503,36 @@ function renderOverlay(){
 function byId(id){return S.sessions.filter(function(s){return s.id===id})[0]}
 function blank(){var n=new Date();return {id:'',mapel:'',kelas:'',tanggal:ymd(n),mulai:'08:00',selesai:'09:30',linkSoal:'',linkHasil:'',bukaMenit:0}}
 var A={
-  tab:function(el){ui.tab=el.dataset.v;ui.form=null;ui.confirmDel=null;render()},
-  add:function(){ui.form=blank();render()},
-  edit:function(el){var s=byId(el.dataset.id);ui.form=Object.assign({},s);ui.confirmDel=null;render();window.scrollTo(0,0)},
-  cancel:function(){ui.form=null;render()},
+  tab:function(el){ui.tab=el.dataset.v;ui.form=null;ui.uform=null;ui.formMsg='';ui.confirmDel=null;ui.uconfirm=null;render()},
+  add:function(){ui.form=blank();ui.formMsg='';render()},
+  edit:function(el){var s=byId(el.dataset.id);if(!bolehUbah(s))return;ui.form=Object.assign({},s);ui.formMsg='';ui.confirmDel=null;render();window.scrollTo(0,0)},
+  cancel:function(){ui.form=null;ui.formMsg='';render()},
   del:function(el){ui.confirmDel=el.dataset.id;render()},
   delNo:function(){ui.confirmDel=null;render()},
-  delYes:function(el){var id=el.dataset.id;S.sessions=S.sessions.filter(function(s){return s.id!==id});ui.confirmDel=null;save();render();toast('Jadwal dihapus')},
+  delYes:function(el){if(!bolehUbah(byId(el.dataset.id)))return;ui.confirmDel=null;kirim('jadwalHapus',{id:el.dataset.id},'Jadwal dihapus').then(function(){render()},galatToast)},
   copyTok:function(el){var s=byId(el.dataset.id);copy(s.token,'Token')},
-  regen:function(el){var s=byId(el.dataset.id);s.token=genToken();save();render();toast('Token baru dibuat')},
+  regen:function(el){if(!bolehUbah(byId(el.dataset.id)))return;var s=Object.assign({},byId(el.dataset.id));s.token=genToken();simpanItem(s,false).then(function(){render()},galatToast)},
   big:function(el){ui.big=el.dataset.id;renderOverlay()},
   closeBig:function(){ui.big=null;renderOverlay()},
   copyLink:function(el){var s=byId(el.dataset.id),u=s[el.dataset.k];if(!u){toast('Tautan masih kosong');return}copy(u,'Tautan')},
-  clearSample:function(){S.sessions=S.sessions.filter(function(s){return !s.sample});save();render()},
-  closeDlg:function(){ui.dlg=null;renderOverlay()},
-  backup:function(){ui.dlg='backup';ui.exportTxt=null;renderOverlay();
-    buildRepo().then(function(t){ui.exportTxt=t;if(ui.dlg==='backup'){var a=$('[data-act="dlExport"]'),c=$('[data-act="exCopy"]');if(a){a.disabled=false;a.textContent='Unduh jadwal-ujian.json'}if(c)c.disabled=false}},function(){toast('Gagal menyiapkan berkas. Pakai peramban terbaru lewat alamat https.')})},
-  sySave:function(){
-    if($('#syUrl')&&$('#syUrl').value.trim()){SY.url=$('#syUrl').value.trim().replace(/\/+$/,'')}
-    var k=$('#syKey')?$('#syKey').value.trim():'';if(k)SY.kunci=k;
-    if(!syUrl()){setSy('err','Isi alamat Worker ujian dulu.');return}
-    if(!SY.kunci){ui.syNote='';ui.sy={s:'nokey'};syShow();var m=$('#syMsg');if(m)m.textContent='Masukkan kunci proktor dulu.';return}
-    ui.syNote='';syStore();syncAuto();
-  },
-  syForget:function(){SY.kunci='';syStore();ui.sy={s:'nokey'};ui.syNote='';renderOverlay();render();ui.dlg='backup';renderOverlay()},
-  syncNow:function(){syncAuto()},
-  bkCopy:function(){copy($('#bk').value,'Cadangan')},
-  bkRestore:function(){try{var o=JSON.parse($('#bk').value);if(!o||!Array.isArray(o.sessions))throw 0;
-    o.sessions.forEach(function(s){s.kelas=normKelas(s.kelas)});S=o;ensureM();save(true);scheduleSync();ui.dlg=null;render();toast('Data dipulihkan')}catch(e){toast('Teks cadangan tidak valid')}},
-  exCopy:function(){if(!ui.exportTxt){toast('Berkas masih disiapkan');return}copy(ui.exportTxt,'Isi berkas')},
-  dlExport:function(){if(!ui.exportTxt){toast('Berkas masih disiapkan');return}try{var bl=new Blob([ui.exportTxt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='jadwal-ujian.json';document.body.appendChild(a);a.click();a.remove();toast('Berkas diunduh. Jika tidak terunduh, pakai Salin isi.')}catch(e){copy(ui.exportTxt,'Isi berkas')}}
+  closeDlg:function(){ui.dlg=null;ui.akunMsg='';renderOverlay()},
+  akun:function(){ui.dlg='akun';ui.akunMsg='';renderOverlay()},
+  keluar:function(){keluar('')},
+  syncNow:function(){ui.refBusy=false;setSy('busy');render();refresh()},
+  terbitUlang:function(){ui.akunMsg='Menerbitkan...';var m=$('#akunMsg');if(m)m.textContent=ui.akunMsg;
+    api('terbitUlang',{}).then(function(j){adopt(j);ui.akunMsg=j.terbit?'Jadwal berhasil diterbitkan ke GitHub.':'Gagal menerbitkan ke GitHub. Periksa PUBLIK_TOKEN di Cloudflare.'},function(e){return pesanGalat(e).then(function(t){ui.akunMsg=t})}).then(function(){var m2=$('#akunMsg');if(m2)m2.textContent=ui.akunMsg})},
+  impor:function(){
+    var l=sesiLama();ui.akunMsg='Mengimpor...';var m=$('#akunMsg');if(m)m.textContent=ui.akunMsg;
+    Promise.all(l.map(function(x){return bangunItem(Object.assign({},x,{kelas:normKelas(x.kelas)}))})).then(function(items){return api('impor',{sessions:items})}).then(function(j){
+      adopt(j);ui.akunMsg=j.masuk+' jadwal diimpor, '+j.lewat+' dilewati (sudah ada, bentrok, atau tidak sah).';
+      if(j.masuk&&!j.lewat){try{localStorage.removeItem(OLDKEY)}catch(e){}}render();ui.dlg='akun';renderOverlay()
+    },function(e){return pesanGalat(e).then(function(t){ui.akunMsg=t;var m2=$('#akunMsg');if(m2)m2.textContent=t})})},
+  uadd:function(){ui.uform={u:'',nama:'',peran:'petugas',edit:false};ui.formMsg='';render()},
+  uedit:function(el){var x=S.users.filter(function(o){return o.u===el.dataset.u})[0];if(!x)return;ui.uform={u:x.u,nama:x.nama,peran:x.peran,edit:true};ui.formMsg='';render();window.scrollTo(0,0)},
+  ucancel:function(){ui.uform=null;ui.formMsg='';render()},
+  udel:function(el){ui.uconfirm=el.dataset.u;render()},
+  udelNo:function(){ui.uconfirm=null;render()},
+  udelYes:function(el){ui.uconfirm=null;kirim('penggunaHapus',{u:el.dataset.u},'Pengguna dihapus').then(function(){render()},galatToast)}
 };
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el||el.tagName==='INPUT')return;
@@ -567,19 +541,47 @@ document.addEventListener('click',function(e){
 document.addEventListener('change',function(e){
   var el=e.target;
   var a=el.dataset&&el.dataset.act;if(!a)return;
-  if(a==='tokAktif'){byId(el.dataset.id).tokenAktif=el.checked;save();render()}
-  else if(a==='buka'){var v=Math.max(0,Math.min(240,parseInt(el.value,10)||0));byId(el.dataset.id).bukaMenit=v;save();render()}
-  else if(a==='link'){var u=el.value.trim();byId(el.dataset.id)[el.dataset.k]=u;save();render();toast('Tautan disimpan')}
+  var s0=byId(el.dataset.id);if(!s0||!bolehUbah(s0))return;
+  var d=Object.assign({},s0);
+  if(a==='tokAktif')d.tokenAktif=el.checked;
+  else if(a==='link'){var u=el.value.trim();if(u===(s0[el.dataset.k]||''))return;d[el.dataset.k]=u}
+  else return;
+  simpanItem(d,false).then(function(){render()},galatToast);
 });
 document.addEventListener('submit',function(e){
-  if(e.target.id!=='sform')return;e.preventDefault();
-  var v=function(id){return $('#'+id).value.trim()},id=e.target.dataset.id;
-  var a=v('f_mulai'),b=v('f_selesai');
+  var id0=e.target.id;
+  if(!/^(sform|lform|uform|pform)$/.test(id0))return;
+  e.preventDefault();
+  var v=function(i){return $('#'+i).value.trim()},btn=e.target.querySelector('button[type=submit]');
+  if(id0==='lform'){
+    if($('#l_api')&&v('l_api')){API_MANUAL=v('l_api').replace(/\/+$/,'');try{localStorage.setItem(AP,API_MANUAL)}catch(x){}}
+    if(btn)btn.disabled=true;ui.loginMsg='';
+    api('masuk',{u:v('l_u'),sandi:$('#l_p').value}).then(function(j){
+      AUTH={sesi:j.sesi,u:j.u,nama:j.nama,peran:j.peran,utama:!!j.utama};ME={u:j.u,nama:j.nama,peran:j.peran,utama:!!j.utama};simpanAuth();mulaiSesi();
+    },function(er){ui.loginU=v('l_u');pesanGalat(er).then(function(t){ui.loginMsg=t;render()})});
+    return;
+  }
+  if(id0==='pform'){
+    var m=$('#akunMsg');if(m)m.textContent='Menyimpan...';
+    api('sandiSaya',{lama:$('#p_lama').value,baru:$('#p_baru').value}).then(function(){ui.akunMsg='Kata sandi diganti.';$('#p_lama').value='';$('#p_baru').value='';var m2=$('#akunMsg');if(m2)m2.textContent=ui.akunMsg},
+      function(er){pesanGalat(er).then(function(t){ui.akunMsg=t;var m2=$('#akunMsg');if(m2)m2.textContent=t})});
+    return;
+  }
+  if(id0==='uform'){
+    var body={u:v('u_u'),nama:v('u_nama'),peran:$('#u_peran').value,sandi:$('#u_sandi').value};
+    if(btn)btn.disabled=true;
+    kirim('penggunaSimpan',body,'Pengguna tersimpan').then(function(){ui.uform=null;ui.formMsg='';render()},function(er){ui.uform={u:body.u,nama:body.nama,peran:body.peran,edit:!!e.target.dataset.edit};ui.formMsg=er.message;render()});
+    return;
+  }
+  var id=e.target.dataset.id,a=v('f_mulai'),b=v('f_selesai');
   if(b<=a){toast('Jam selesai harus setelah jam mulai');return}
-  var d={mapel:v('f_mapel'),kelas:normKelas(v('f_kelas')),tanggal:v('f_tanggal'),mulai:a,selesai:b,linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil'),bukaMenit:0};
-  if(id){Object.assign(byId(id),d,{sample:false})}
-  else S.sessions.push(Object.assign({id:uid(),token:genToken(),tokenAktif:true},d));
-  save();ui.form=null;render();var bt=cariBentrok();toast(bt.length?'Jadwal disimpan, tetapi bentrok dan tidak akan diunggah: '+bt[0]:'Jadwal disimpan');
+  var d={mapel:v('f_mapel'),kelas:normKelas(v('f_kelas')),tanggal:v('f_tanggal'),mulai:a,selesai:b,linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil')};
+  var baru=!id,base=baru?Object.assign({id:uid(),token:genToken(),tokenAktif:true},d):Object.assign({},byId(id),d);
+  if(!baru&&!bolehUbah(byId(id)))return;
+  var bt=bentrokDengan(base);
+  if(bt.length){ui.form=Object.assign({},ui.form,d);ui.formMsg='Bentrok dengan '+bt.map(function(o){return o.mapel+' (kelas '+(o.kelas||'semua')+', '+o.mulai+'-'+o.selesai+')'}).join(', ')+' pada tanggal yang sama. Ubah kelas atau jamnya.';render();return}
+  if(btn)btn.disabled=true;
+  simpanItem(base,baru).then(function(){ui.form=null;ui.formMsg='';render()},function(er){ui.form=Object.assign({},ui.form,d);ui.formMsg=er.message;render()});
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(ui.big){ui.big=null;renderOverlay()}else if(ui.dlg){ui.dlg=null;renderOverlay()}}});
 
@@ -588,13 +590,13 @@ var tick=0;
 setInterval(function(){
   var n=new Date(),c=$('#clk');if(c)c.textContent=hhmm(n)+':'+pad(n.getSeconds());
   tick++;
-  if(tick%45===0&&!document.hidden&&syReady())syncAuto();
+  if(tick%20===0&&!document.hidden&&AUTH)refresh();
   var ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
-  if(tick%15===0&&!typing&&!ui.form&&!ui.dlg){render()}
+  if(tick%15===0&&AUTH&&!typing&&!ui.form&&!ui.uform&&!ui.dlg){render()}
   else if(ui.big&&tick%15===0)renderOverlay();
 },1000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&syReady())syncAuto()});
-window.addEventListener('online',function(){if(syReady())syncAuto()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&AUTH)refresh()});
+window.addEventListener('online',function(){if(AUTH)refresh()});
 render();
 loadExternal();
 })();
