@@ -399,7 +399,8 @@ function vJadwal(now){
   if(ui.form){
     var f=ui.form,isNew=!f.id;
     h+='<form class="f panel" id="sform" data-id="'+esc(f.id||'')+'">'+
-      '<label class="fld">Jenis asesmen<select id="f_asesmen" required><option value="">Pilih jenis asesmen</option>'+jenisOpsi(f.asesmen)+'</select></label>'+
+      '<label class="fld">Jenis asesmen<select id="f_asesmen" required><option value="">Pilih jenis asesmen</option>'+jenisOpsi(f.asesmen)+'</select>'+
+        '<input type="text" id="f_asesmenLain" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Tulis nama asesmen, mis. ASLM5" value="'+esc(jenisLain(f.asesmen)?f.asesmen:'')+'" style="margin-top:6px"'+(jenisLain(f.asesmen)?'':' hidden')+'></label>'+
       '<label class="fld">Mata ujian<input type="text" id="f_mapel" required value="'+esc(f.mapel)+'" placeholder="mis. Matematika"></label>'+
       '<label class="fld">Kelas / rombel<input type="text" id="f_kelas" value="'+esc(f.kelas)+'" placeholder="mis. 7, 8, 9 atau 7A, 7B"></label>'+
       '<label class="fld">Tanggal<input type="date" id="f_tanggal" required value="'+esc(f.tanggal)+'"></label>'+
@@ -474,7 +475,19 @@ function vPengguna(){
 }
 var JENIS=['ASLM1','ASLM2','ASTS','ASAS','ASAT'],JENIS_ADMIN=['ASTS','ASAS','ASAT'];
 /* ASLM boleh dijadwalkan petugas. ASTS, ASAS, ASAT hanya admin (server juga memeriksa). */
-function jenisOpsi(cur){return JENIS.filter(function(j){return isAdmin()||JENIS_ADMIN.indexOf(j)<0||j===cur}).map(function(j){return '<option value="'+j+'"'+(j===cur?' selected':'')+'>'+j+'</option>'}).join('')}
+/* ASLM1 selalu ada. Setelah ASLM1 dipakai tersedia ASLM2, setelah ASLM2 dipakai tersedia ASLM3, dan seterusnya. Nama lain boleh ditulis sendiri. */
+function jenisDaftar(){
+  var mx=0;S.sessions.forEach(function(x){var m=/^ASLM(\d+)$/.exec(x.asesmen||'');if(m)mx=Math.max(mx,parseInt(m[1],10))});
+  var l=[];for(var i=1;i<=mx+1;i++)l.push('ASLM'+i);
+  if(isAdmin())l=l.concat(JENIS_ADMIN);
+  return l;
+}
+function jenisOpsi(cur){
+  var l=jenisDaftar(),ada=!cur||l.indexOf(cur)>=0;
+  return l.map(function(j){return '<option value="'+j+'"'+(j===cur?' selected':'')+'>'+j+'</option>'}).join('')+
+    '<option value="__lain"'+(ada?'':' selected')+'>Tulis sendiri...</option>';
+}
+function jenisLain(cur){return !!cur&&jenisDaftar().indexOf(cur)<0}
 function lab(s){return (s.asesmen?s.asesmen+' \u00b7 ':'')+s.mapel}
 function sesiLama(){try{var o=JSON.parse(localStorage.getItem(OLDKEY)||'null');return ((o&&o.sessions)||[]).filter(function(x){return x&&!x.sample&&x.id&&x.mapel})}catch(e){return []}}
 function renderOverlay(){
@@ -545,6 +558,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('change',function(e){
   var el=e.target;
+  if(el.id==='f_asesmen'){var li=$('#f_asesmenLain');if(li){li.hidden=el.value!=='__lain';if(!li.hidden)li.focus()}return}
   var a=el.dataset&&el.dataset.act;if(!a)return;
   var s0=byId(el.dataset.id);if(!s0||!bolehUbah(s0))return;
   var d=Object.assign({},s0);
@@ -580,7 +594,10 @@ document.addEventListener('submit',function(e){
   }
   var id=e.target.dataset.id,a=v('f_mulai'),b=v('f_selesai');
   if(b<=a){toast('Jam selesai harus setelah jam mulai');return}
-  var d={asesmen:$('#f_asesmen').value,mapel:v('f_mapel'),kelas:normKelas(v('f_kelas')),tanggal:v('f_tanggal'),mulai:a,selesai:b,linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil')};
+  var as=$('#f_asesmen').value;if(as==='__lain')as=$('#f_asesmenLain').value.trim().toUpperCase().replace(/\s+/g,'');
+  if(!/^[A-Z][A-Z0-9]{1,11}$/.test(as)){ui.form=Object.assign({},ui.form,{asesmen:as,mapel:v('f_mapel'),kelas:v('f_kelas'),tanggal:v('f_tanggal'),mulai:v('f_mulai'),selesai:v('f_selesai'),linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil')});ui.formMsg='Jenis asesmen: huruf dan angka saja, 2-12 karakter (mis. ASLM5).';render();return}
+  if(!isAdmin()&&JENIS_ADMIN.indexOf(as)>=0){ui.form=Object.assign({},ui.form,{asesmen:as,mapel:v('f_mapel'),kelas:v('f_kelas'),tanggal:v('f_tanggal'),mulai:v('f_mulai'),selesai:v('f_selesai'),linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil')});ui.formMsg='ASTS, ASAS, dan ASAT hanya boleh dijadwalkan oleh admin.';render();return}
+  var d={asesmen:as,mapel:v('f_mapel'),kelas:normKelas(v('f_kelas')),tanggal:v('f_tanggal'),mulai:a,selesai:b,linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil')};
   var baru=!id,base=baru?Object.assign({id:uid(),token:genToken(),tokenAktif:true},d):Object.assign({},byId(id),d);
   if(!baru&&!bolehUbah(byId(id)))return;
   var bt=bentrokDengan(base);
