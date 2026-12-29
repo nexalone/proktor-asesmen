@@ -204,6 +204,7 @@ var C=Object.assign({sekolah:'SMP NEGERI 1 KALIWEDI',alamat:'Jl. Raya Ki Gesang 
 var TZ='Asia/Jakarta';
 var $=function(s,r){return (r||document).querySelector(s)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var lab=function(s){return (s&&s.asesmen?s.asesmen+' \u00b7 ':'')+(s?s.mapel:'')};
 var pad=function(n){return String(n).padStart(2,'0')};
 
 /* ---------- penyimpanan ---------- */
@@ -491,7 +492,7 @@ function statCard(s,n){
   if(st==='soon')sub='Mulai pukul '+s.mulai+' WIB';
   else if(st==='now')sub='Berakhir pukul '+s.selesai;
   else if(st==='done')sub='Selesai pukul '+fmtJam(doneAt(ST.siswa.nisn,s.id));
-  var inner='<div class="ico">'+IC[st]+'</div><div style="min-width:0"><h3>'+esc(s.mapel)+'</h3><div class="meta">'+time+'</div>'+
+  var inner='<div class="ico">'+IC[st]+'</div><div style="min-width:0"><h3>'+esc(lab(s))+'</h3><div class="meta">'+time+'</div>'+
     '<div class="stline"><span class="chip">'+LABEL[st]+'</span>'+(sub?'<span class="sub">'+esc(sub)+'</span>':'')+'</div></div>'+
     (st==='now'?'<span class="go">Mulai</span>':'');
   if(st==='now')return '<button class="ses st-now" data-act="mulai" data-id="'+esc(s.id)+'">'+inner+'</button>';
@@ -583,14 +584,14 @@ function renderDlg(){
   if(!d){el.innerHTML='';return}
   if(d.type==='token'){
     var s=sesiById(d.id);
-    el.innerHTML='<div class="mask"><form class="modal" id="tkForm"><h2>Masukkan token</h2><p class="muted">'+esc(s?s.mapel:'')+'. Minta token kepada pengawas ruang.</p>'+
+    el.innerHTML='<div class="mask"><form class="modal" id="tkForm"><h2>Masukkan token</h2><p class="muted">'+esc(s?lab(s):'')+'. Minta token kepada pengawas ruang.</p>'+
       '<input id="tkIn" class="txt tkin" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="12" aria-label="Token ujian">'+
       '<div class="stack"><button class="btn primary lg" type="submit" id="tkGo">Buka soal</button><button class="btn lg" type="button" data-act="tkBatal">Batal</button></div></form></div>';
     setTimeout(function(){var i=$('#tkIn');if(i)i.focus()},50);
   }else if(d.type==='belum'){
     var sb=sesiById(d.id),mnt=sb?Math.max(1,Math.ceil((startMs(sb)-now())/60000)):0;
     el.innerHTML='<div class="mask"><div class="modal" role="alertdialog" aria-modal="true"><h2>Ujian belum dimulai</h2>'+
-      '<p class="muted">'+(sb?esc(sb.mapel)+' baru dimulai pukul <b>'+esc(sb.mulai)+' WIB</b>'+(mnt<=180?' ('+mnt+' menit lagi)':'')+'. ':'')+'Soal belum bisa dibuka. Tunggu sampai waktu mulai, lalu pilih ujian ini lagi.</p>'+
+      '<p class="muted">'+(sb?esc(lab(sb))+' baru dimulai pukul <b>'+esc(sb.mulai)+' WIB</b>'+(mnt<=180?' ('+mnt+' menit lagi)':'')+'. ':'')+'Soal belum bisa dibuka. Tunggu sampai waktu mulai, lalu pilih ujian ini lagi.</p>'+
       '<div class="stack"><button class="btn primary lg" data-act="kembali">Kembali ke jadwal</button></div></div></div>';
   }else if(d.type==='yakin'){
     el.innerHTML='<div class="mask"><div class="modal" role="dialog" aria-modal="true"><h2>Yakin sudah selesai?</h2><p class="muted">Setelah menekan Ya, soal ditutup dan tidak bisa dibuka lagi.</p>'+
@@ -635,7 +636,7 @@ function isiIdentitas(url){
 }
 function mulaiUjian(s,url){
   url=isiIdentitas(url);
-  ST.aktif={id:s.id,url:url,mapel:s.mapel,end:endMs(s)};
+  ST.aktif={id:s.id,url:url,mapel:lab(s),end:endMs(s)};
   sset(AK,ST.aktif);ST.view='ujian';render();
 }
 function updExam(n){
