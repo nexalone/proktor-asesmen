@@ -1,4 +1,22 @@
 {
-  "updated": "2026-12-29T22:09:51.833Z",
-  "sessions": []
+  "updated": "2026-12-29T22:11:39.166Z",
+  "sessions": [
+    {
+      "id": "1wzmavquy0kq",
+      "asesmen": "ASLM1",
+      "mapel": "IPA",
+      "kelas": "7",
+      "tanggal": "2026-12-30",
+      "mulai": "08:00",
+      "selesai": "09:30",
+      "bukaMenit": 0,
+      "linkHasil": "https://docs.google.com/spreadsheets/d/1dLDWhS79L44AWUaDwXBuS-dYFlO_JHNi8_rrFIvR90Y/edit?usp=drive_link",
+      "soal": {
+        "s": "4Of8W+bXsFeF55k968gZQg==",
+        "i": "glFWayh6e5dDIlCl",
+        "c": "TMgqTLEmdK/5m5L9gV3tKoAevMKWo9CLWFuDDYTarpvRpTRUCR7S+GUplMKP5AHtNCLi6uzRO2OhHnlsz2gsLn4Ru7CNCaC1BOc4Yew4V7mo8XKoheYt42UIlHVzKUayX91ohAlJyE0AVSMgCjNMF0PpDTBV1nQ=",
+        "n": 150000
+      }
+    }
+  ]
 }
