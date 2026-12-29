@@ -1,22 +1,4 @@
 {
-  "updated": "2026-12-29T22:09:47.069Z",
-  "sessions": [
-    {
-      "id": "uhpgzkqn4uy4",
-      "asesmen": "",
-      "mapel": "TO-9",
-      "kelas": "9",
-      "tanggal": "2026-12-30",
-      "mulai": "08:00",
-      "selesai": "09:30",
-      "bukaMenit": 0,
-      "linkHasil": "https://docs.google.com/spreadsheets/d/1SoJsgMt28ObrPjqaio733a60FSFCP2AMAjxtSE6QixM/edit?usp=drive_link",
-      "soal": {
-        "s": "7XIiwyvsEM/q36W9tjVe5g==",
-        "i": "Z0s0IxKJ8YuCZQKh",
-        "c": "3A1HuVzJWcuxmjeZ7qLlFvHMshoi/8wlcY8uEYAcXSTvUfVp8dj089EQpkq3e5iFTT7/FU1FSN37YtS9C4SQgij4BiY6/gODlb0FfuBscLMr1xWLOqjoWxVtSzSMlu0QrWG3VNgQf9qRtTwnuT5IH+PvGvGVTEXHxN6m593+V2pebYml/EdqlzOMxIvsNqCDNB+94Cxj6veu",
-        "n": 150000
-      }
-    }
-  ]
+  "updated": "2026-12-29T22:09:51.833Z",
+  "sessions": []
 }
