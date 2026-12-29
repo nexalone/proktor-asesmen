@@ -1,24 +1,9 @@
 {
-  "updated": "2026-12-28T12:32:10.170Z",
+  "updated": "2026-12-29T22:09:36.771Z",
   "sessions": [
     {
-      "id": "ve90dn6cqira",
-      "mapel": "TO-92",
-      "kelas": "9",
-      "tanggal": "2026-12-29",
-      "mulai": "09:00",
-      "selesai": "10:30",
-      "bukaMenit": 0,
-      "linkHasil": "https://docs.google.com/spreadsheets/d/1BnGflI-oYGiMTDQt1qSRf7cFgGcZJ_kL7UaaFMq1vfw/edit?usp=drive_link",
-      "soal": {
-        "s": "qNkyDjk2jfNVLuH27OLu1Q==",
-        "i": "Dm0pE4oMiEYuApsv",
-        "c": "kMHN83E8nczcOl7u/EYl+xr/T6t+C7xiZK2U4RasI405jZD4/o+AFl1eqhDFMJm6Tt5yH1cqOkEUg/iM78xQmoyBEy6rjcb6UehJJY17GSxsp1+orQt1Ip9joKLCzFkkeRemdO5XtGFGIHKUUaTIY9JwP2ynK2q0V8+3aPnnrgDBdKHmrkMaJgsiaLP4etC3dglRlzpro3lJ",
-        "n": 150000
-      }
-    },
-    {
       "id": "uhpgzkqn4uy4",
+      "asesmen": "",
       "mapel": "TO-9",
       "kelas": "9",
       "tanggal": "2026-12-30",
@@ -35,6 +20,7 @@
     },
     {
       "id": "s0pv5xjadm1f",
+      "asesmen": "",
       "mapel": "TO-8",
       "kelas": "8",
       "tanggal": "2026-12-29",
@@ -51,6 +37,7 @@
     },
     {
       "id": "9d06vs126cjt",
+      "asesmen": "",
       "mapel": "TO-7",
       "kelas": "7",
       "tanggal": "2026-12-29",
