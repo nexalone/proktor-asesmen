@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-29T22:24:43.170Z",
+  "updated": "2026-12-29T22:25:59.453Z",
   "sessions": [
     {
       "id": "1wzmavquy0kq",
@@ -49,6 +49,23 @@
         "s": "XarQEbT8pHHAhswXDg9LsQ==",
         "i": "KCqiPnZlC6k+87AV",
         "c": "Vk7OnpJorOTT21C5f+fL7LFU0OdDGZ9n+f/uaUDtQJ2H6rnHwGS4QoBPUs2s1zT4eSDzpUtj3VTTD/3Kxe/pHscOO9l1xqdP9O0U3j0aR+PP44jEmt4BcF40rytLum9gYS78Bd3R5DOLDUEusmN6zB1VJEtfXPm0HjLcJTmCB9r7M3pbZHML0i7Q3eollF2Du2Ctsx6RmD3h",
+        "n": 150000
+      }
+    },
+    {
+      "id": "qt6q657uns8r",
+      "asesmen": "ASLM2",
+      "mapel": "IPA",
+      "kelas": "9",
+      "tanggal": "2026-12-31",
+      "mulai": "08:00",
+      "selesai": "09:30",
+      "bukaMenit": 0,
+      "linkHasil": "https://docs.google.com/spreadsheets/d/1BnGflI-oYGiMTDQt1qSRf7cFgGcZJ_kL7UaaFMq1vfw/edit?usp=drive_link",
+      "soal": {
+        "s": "J9yIeaPA0BqI+Q/ok1HBAQ==",
+        "i": "y135uWQjGjkY2xSj",
+        "c": "D65XO/z5Zo7/jXI3WJ0RnCC88zxB9zN48sYbUjNJBcXWY9bgvs88nnROgItlB7SaP7axT+zAwKIq2cmRddVW96WFm72xfzpqLHe0ivtYByTn7/UFpn9AXTvBrXjZLb0u86m36JXtpFfb+pr3hbvbcBtBS3htaScO9yZbF7gKe3xo0kJrp1tU/IMeBhTJxuvgPVJqJObTYYCM",
         "n": 150000
       }
     }
