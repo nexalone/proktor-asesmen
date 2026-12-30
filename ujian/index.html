@@ -154,6 +154,8 @@ button.ses.st-soon{background:var(--surface);border-color:var(--line);box-shadow
 .shell button.ses.st-now .chip,.shell button.ses.st-soon .chip{background:#fff;color:#1a2547;border:0}
 .shell button.ses.st-now .ico{background:#1a2547;color:#ffd966}.shell button.ses.st-soon .ico{background:#0f2150;color:#a9ceff}
 .shell button.ses.st-now .go{background:#1a2547;color:#fff}
+.shell .prof.schcard{background:linear-gradient(120deg,var(--t-lil),var(--accent-soft));border-color:var(--t-lil-b)}
+.slogo{width:46px;height:46px;object-fit:contain;flex:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
 .schwrap:not(.lg){background:linear-gradient(120deg,var(--t-sky),var(--accent-soft));border:1px solid var(--t-sky-b);border-radius:22px;padding:14px 16px 12px;margin-bottom:14px;box-shadow:var(--shadow)}
 .schwrap:not(.lg) .schrow{margin-bottom:8px}.schwrap:not(.lg) .ruang{margin-bottom:0}
 .schwrap.lg .ruang{display:block;background:none;border:0;padding:0;margin:4px 0 8px;font-size:clamp(1.5rem,8vw,2.1rem);letter-spacing:.14em;color:var(--fg)}
@@ -486,6 +488,7 @@ function onScanned(txt,fromCam){
 /* ---------- tampilan ---------- */
 function schRow(big){
   if(!C.sekolah&&!C.logo)return '';
+  if(!big)return '<div class="prof schcard">'+(C.logo?'<img class="slogo" src="'+esc(C.logo)+'" alt="Logo '+esc(C.sekolah)+'" onerror="this.remove()">':'')+'<div class="who"><b>'+esc(C.sekolah||'')+'</b><span>RUANG ASESMEN</span></div></div>';
   return '<div class="schwrap'+(big?' lg':'')+'"><div class="schrow hr'+(big?' lg':'')+'">'+(C.logo?'<img class="logo" src="'+esc(C.logo)+'" alt="Logo '+esc(C.sekolah)+'" onerror="this.remove()">':'')+
     (C.sekolah?'<div class="sch">'+esc(C.sekolah)+(big&&C.alamat?'<span class="al">'+esc(C.alamat)+'</span>':'')+'</div>':'')+'</div><div class="ruang">RUANG ASESMEN</div></div>';
 }
