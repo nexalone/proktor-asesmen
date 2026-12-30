@@ -118,6 +118,14 @@ dl.id dd.big{font-size:1.45rem;font-weight:700;line-height:1.25;overflow-wrap:an
 .clockrow{display:inline-flex;align-items:baseline;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:6px 16px;margin-bottom:4px;flex-wrap:wrap}
 .clk{font-family:var(--mono);font-size:1.1rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent)}
 h1.pg{font-size:1.5rem;margin:14px 0 6px}
+.rekap{margin-top:22px}
+.rekap .tw{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.rekap table{width:100%;border-collapse:collapse;font-size:.86rem}
+.rekap th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 12px;background:var(--surface2);white-space:nowrap}
+.rekap td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+.rekap td.n{font-family:var(--mono);font-weight:600;white-space:nowrap}
+.rekap .chip.ok{background:var(--ok-soft);color:var(--ok)}.rekap .chip.bad{background:var(--bad-soft);color:var(--bad)}.rekap .chip.wa{background:var(--warn-soft);color:var(--warn)}
+.rekap .legend{margin:8px 2px 0;font-size:.76rem;color:var(--muted);line-height:1.5}
 .dayhead{display:flex;align-items:center;gap:12px;font-size:.76rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700;margin:22px 0 10px}
 .dayhead::after{content:"";flex:1;height:1px;background:var(--line)}
 .ses{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;
@@ -502,6 +510,28 @@ function statCard(s,n){
   if(st==='soon')return '<button class="ses st-soon" data-act="belum" data-id="'+esc(s.id)+'">'+inner+'</button>';
   return '<div class="ses st-'+st+'">'+inner+'</div>';
 }
+/* ---------- rekap nilai ---------- */
+function predikat(v){return v>=90?'A / Istimewa':v>=80?'B / Baik':v>=75?'C / Cukup':'D / Kurang'}
+function loadRekap(){
+  if(!modeApi()||!ST.siswa)return Promise.resolve();
+  var ids=mine().map(function(s){return s.id});if(!ids.length)return Promise.resolve();
+  var nisn=ST.siswa.nisn,ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){if(ctl)ctl.abort()},15000);
+  return fetch(String(C.apiUrl).replace(/\/+$/,'')+'/api/nilaiSiswa',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({nisn:nisn,ids:ids}),cache:'no-store',signal:ctl?ctl.signal:undefined})
+    .then(function(r){return r.json().catch(function(){return {}})}).then(function(j){clearTimeout(to);if(j&&j.hasil){ST.rekap=j.hasil;ST.rekapAt=Date.now()}},function(){clearTimeout(to)});
+}
+function vRekap(n){
+  var all=mine().sort(function(a,b){return startMs(b)-startMs(a)});if(!all.length)return '';
+  var rows=all.map(function(s){
+    var r=(ST.rekap||{})[s.id]||{},lokal=!!doneAt(ST.siswa.nisn,s.id),sudah=r.status==='sudah'||lokal,nil=r.nilai,st,ket='-',nl='-';
+    if(sudah){st='<span class="chip ok">Sudah dikerjakan</span>';if(typeof nil==='number'){nl=String(nil).replace('.',',');ket=predikat(nil)}else if(s.linkHasil){nl='\u2026';ket='menunggu'}}
+    else if(n>endMs(s))st='<span class="chip bad">Belum dikerjakan</span>';
+    else st='<span class="chip wa">Belum</span>';
+    return '<tr><td>'+esc(lab(s))+'<div class="muted small">'+esc(fmtTgl(s.tanggal))+'</div></td><td>'+st+'</td><td class="n">'+nl+'</td><td>'+esc(ket)+'</td></tr>';
+  }).join('');
+  return '<div class="rekap"><div class="dayhead">Rekap asesmen</div><div class="tw"><table><thead><tr><th>Asesmen</th><th>Status</th><th>Nilai</th><th>Keterangan</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<p class="legend">A / Istimewa: 90-100 \u00b7 B / Baik: 80-89 \u00b7 C / Cukup: 75-79 \u00b7 D / Kurang: di bawah 75</p></div>';
+}
+
 function vJadwal(){
   var n=now(),today=tglWib(n),all=mine().sort(function(a,b){return startMs(a)-startMs(b)});
   var past=all.filter(function(s){return s.tanggal<today}),cur=all.filter(function(s){return s.tanggal>=today});
@@ -533,6 +563,7 @@ function vJadwal(){
       else h+='<div style="margin-top:14px"><button class="btn sm" data-act="past">Tampilkan jadwal yang sudah lewat ('+past.length+')</button></div>';
     }
   }
+  if(ST.jadwalState!=='fail')h+=vRekap(n);
   h+='<div style="margin-top:18px"><button class="btn sm" data-act="muat">Muat ulang jadwal</button></div>';
   h+='<p class="muted small" style="margin:22px 0 0;text-align:center">Created by : obie and team nexalone 2027</p>';
   return h+'</div>';
@@ -579,7 +610,7 @@ function render(){
   if(ST.view==='ujian')updExam(now());
   renderDlg();
 }
-function sig(n){return mine().map(function(s){return s.id+status(s,n)}).join('|')+'#'+ST.sesi.length+ST.jadwalState+(ST.msg?ST.msg.m:'')}
+function sig(n){return mine().map(function(s){return s.id+status(s,n)}).join('|')+'#'+ST.sesi.length+ST.jadwalState+(ST.rekapAt||0)+(ST.msg?ST.msg.m:'')}
 
 /* ---------- dialog ---------- */
 function renderDlg(){
@@ -657,14 +688,14 @@ function selesaiUjian(why){
   setDone(ST.siswa.nisn,a.id);
   ST.akhir={why:why,mapel:a.mapel};ST.aktif=null;sset(AK,null);ST.dlg=null;ST.view='akhir';render();
 }
-function logout(){ST.siswa=null;ST.pending=null;ST.aktif=null;ST.msg=null;sset(SK,null);sset(AK,null)}
+function logout(){ST.rekap=null;ST.siswa=null;ST.pending=null;ST.aktif=null;ST.msg=null;sset(SK,null);sset(AK,null)}
 var A={
   scanStart:function(){startScan()},
   siswaUlang:function(){loadSiswa()},
-  lanjut:function(){ST.siswa=ST.pending;ST.pending=null;sset(SK,ST.siswa);ST.view='jadwal';ST.showPast=false;render();loadJadwal().then(function(){if(ST.view==='jadwal')render()})},
+  lanjut:function(){ST.siswa=ST.pending;ST.pending=null;sset(SK,ST.siswa);ST.view='jadwal';ST.showPast=false;ST.rekap=null;render();loadJadwal().then(loadRekap).then(function(){if(ST.view==='jadwal')render()})},
   ulang:function(){ST.pending=null;ST.view='login';render()},
   keluar:function(){logout();ST.view='login';render()},
-  muat:function(){loadJadwal().then(function(){if(ST.view==='jadwal')render();toast(ST.jadwalState==='ok'?'Jadwal dimuat ulang':'Jadwal belum bisa dimuat')})},
+  muat:function(){loadJadwal().then(loadRekap).then(function(){if(ST.view==='jadwal')render();toast(ST.jadwalState==='ok'?'Jadwal dimuat ulang':'Jadwal belum bisa dimuat')})},
   past:function(){ST.showPast=true;render()},
   mulai:function(el){mulaiToken(el.dataset.id)},
   belum:function(el){ST.dlg={type:'belum',id:el.dataset.id};renderDlg()},
@@ -691,7 +722,7 @@ setInterval(function(){
   if(ST.view==='jadwal'){
     var c=$('#clk');if(c)c.textContent=fmtJamDetik(n);
     if(!ST.dlg&&sig(n)!==ST.sig)render();
-    if(ST.ticks%120===0)loadJadwal().then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()});
+    if(ST.ticks%120===0)loadJadwal().then(loadRekap).then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()});
   }else if(ST.view==='ujian')updExam(n);
 },1000);
 
@@ -700,6 +731,7 @@ function init(){
   var sw=sget(SK),ak=sget(AK);
   if(sw&&sw.nisn){
     ST.siswa=sw;ST.view='jadwal';render();
+    loadJadwal().then(function(){loadRekap().then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()})});
     loadJadwal().then(function(){
       if(ak&&ak.id&&ak.url&&soalOk(ak.url)){
         if(ak.end-now()>0&&!doneAt(sw.nisn,ak.id)){ST.aktif=ak;ST.view='ujian';render();return}
