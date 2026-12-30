@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e6b58">
 <link rel="manifest" href="manifest.webmanifest">
@@ -208,7 +209,7 @@ function pesanGalat(e){return isNet(e)?apiProbe():Promise.resolve(e.message)}
 function jam(d){return d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}
 function simpanAuth(){try{if(AUTH)localStorage.setItem(AK,JSON.stringify(AUTH));else localStorage.removeItem(AK)}catch(e){}}
 function keluar(pesan){
-  ui.nilai=null;AUTH=null;ME=null;S={sessions:[],users:[],rev:-1,updated:''};simpanAuth();
+  ui.nilai=null;ui.kode=undefined;AUTH=null;ME=null;S={sessions:[],users:[],rev:-1,updated:''};simpanAuth();
   ui.form=null;ui.dlg=null;ui.uform=null;ui.tab='ringkasan';ui.loginMsg=pesan||'';render();
 }
 var BATAS=20;
@@ -423,10 +424,68 @@ function vJadwal(now){
   return h+'</div>';
 }
 
+
+/* ---------- QR asesmen (berganti tiap 5 menit) ---------- */
+var QRL=['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'];
+function loadQr(){
+  if(window.qrcode)return Promise.resolve();
+  var i=0;return new Promise(function(res,rej){(function next(){
+    if(i>=QRL.length)return rej(new Error('pustaka QR tidak termuat'));
+    var sc=document.createElement('script');sc.src=QRL[i++];sc.onload=function(){window.qrcode?res():next()};sc.onerror=next;document.head.appendChild(sc);
+  })()});
+}
+function qrSvg(teks){
+  var q=window.qrcode(0,'M');q.addData(teks);q.make();
+  var n=q.getModuleCount(),m=4,d='';
+  for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+m)+' '+(r+m)+'h1v1h-1z';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(n+2*m)+' '+(n+2*m)+'" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>';
+}
+function qrUrl(tiket){return new URL('ujian/',location.href).href.replace(/[?#].*$/,'')+'#q='+tiket}
+var qrT=0,qrCd=0;
+function closeQr(){clearTimeout(qrT);clearInterval(qrCd);var o=$('#qrov');if(o)o.remove();ui.qr=null}
+function openQr(id){
+  var s=byId(id);if(!s)return;closeQr();ui.qr=id;
+  var d=document.createElement('div');d.className='overlay';d.id='qrov';
+  d.innerHTML='<div style="opacity:.8">'+esc(lab(s))+' &middot; '+esc(s.mulai)+' - '+esc(s.selesai)+'</div><div>Pindai QR ini untuk membuka soal</div>'+
+    '<div id="qrbox" style="background:#fff;border-radius:16px;padding:8px;width:min(72vmin,520px);height:min(72vmin,520px);display:flex;align-items:center;justify-content:center;color:#333;font-size:1rem;text-align:center">Memuat QR...</div>'+
+    '<div id="qrinfo" class="muted small"></div><button class="btn" data-act="closeQr">Tutup</button>';
+  document.body.appendChild(d);
+  var habis=0;
+  function muat(){
+    if(ui.qr!==id)return;
+    Promise.all([loadQr(),api('tiketAsesmen',{id:id})]).then(function(r){
+      if(ui.qr!==id)return;var j=r[1],box=$('#qrbox');
+      if(box){box.innerHTML=qrSvg(qrUrl(j.tiket));box.firstChild.style.cssText='width:100%;height:100%'}
+      habis=Date.now()+j.sisa;clearTimeout(qrT);qrT=setTimeout(muat,Math.min(j.sisa+800,300000));
+    },function(e){
+      var box=$('#qrbox');if(box)box.textContent=(e&&e.message)||'QR tidak bisa dimuat';
+      clearTimeout(qrT);qrT=setTimeout(muat,8000);
+    });
+  }
+  clearInterval(qrCd);qrCd=setInterval(function(){var el=$('#qrinfo');if(el&&habis)el.textContent='QR berganti dalam '+Math.max(0,Math.ceil((habis-Date.now())/1000))+' detik. Foto QR lama tidak berlaku lagi.'},500);
+  muat();
+}
+function vKodeKeluar(){
+  var d=ui.kode;
+  var h='<div class="panel" style="margin-bottom:14px"><div class="between"><h3 style="margin:0">Kode keluar aplikasi ujian (Android)</h3><span class="muted small">Jadwal hari ini. Berganti tiap menit selama 30 menit pertama, setelah itu tetap.</span></div>';
+  if(d===null||d===undefined)h+='<p class="muted small" style="margin:10px 0 0">Memuat kode...</p>';
+  else if(!d.length)h+='<p class="muted small" style="margin:10px 0 0">Tidak ada jadwal hari ini.</p>';
+  else d.forEach(function(k){h+='<div class="between" style="margin-top:12px"><div><b>'+esc((k.asesmen?k.asesmen+' \u00b7 ':'')+k.mapel)+'</b><div class="muted small">Kelas '+esc(k.kelas)+' \u00b7 '+esc(k.mulai)+' - '+esc(k.selesai)+'</div></div><div style="text-align:right"><span class="token" style="font-size:1.6rem" data-kid="'+esc(k.id)+'">'+esc(k.kode)+'</span><div class="muted small" data-ksub="'+esc(k.id)+'">'+(k.tetap?'kode tetap':'berganti dalam '+k.sisa+' dtk')+'</div></div></div>'});
+  return h+'</div>';
+}
+function loadKode(){
+  if(!AUTH||ui.kodeBusy||Date.now()<(ui.kodeCool||0))return;ui.kodeBusy=true;
+  api('kodeKeluar').then(function(j){
+    var baru=!ui.kode;ui.kode=j.daftar||[];
+    var ids=ui.kode.map(function(k){return k.id}).join(',');
+    if(baru||ids!==ui.kodeIds){ui.kodeIds=ids;if(ui.tab==='token'&&!ui.dlg&&!ui.form)render();return}
+    ui.kode.forEach(function(k){var a=document.querySelector('[data-kid="'+k.id+'"]'),b=document.querySelector('[data-ksub="'+k.id+'"]');if(a)a.textContent=k.kode;if(b)b.textContent=k.tetap?'kode tetap':'berganti dalam '+k.sisa+' dtk'});
+  },function(){ui.kodeCool=Date.now()+5000}).then(function(){ui.kodeBusy=false});
+}
 function vToken(now){
   var all=sorted();
   if(!all.length)return '<div class="panel empty">Buat jadwal dulu untuk mengatur token.</div>';
-  var h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Token masuk ujian</h2><span class="muted small">Siswa memakai token ini untuk membuka soal di browser asesmen. Token berlaku mulai jadwal dimulai sampai ujian selesai. Perubahan token tersimpan dan terbit ke GitHub otomatis.</span></div><div class="list">';
+  var h=vKodeKeluar()+'<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Token masuk ujian</h2><span class="muted small">Siswa memakai token ini untuk membuka soal di browser asesmen. Token berlaku mulai jadwal dimulai sampai ujian selesai. Perubahan token tersimpan dan terbit ke GitHub otomatis.</span></div><div class="list">';
   all.forEach(function(s){
     h+='<div class="panel"><div class="between"><div><div class="row"><h3>'+esc(lab(s))+'</h3>'+pillS(s,now)+pillT(s,now)+'</div>'+
       '<div class="muted small" style="margin-top:2px">'+esc(fmtDate(s.tanggal))+', '+s.mulai+' - '+s.selesai+'</div></div>'+
@@ -436,6 +495,7 @@ function vToken(now){
       '<span style="flex:1"></span>'+
       '<button class="btn sm" data-act="copyTok" data-id="'+s.id+'">Salin</button>'+
       (bolehUbah(s)?'<button class="btn sm" data-act="regen" data-id="'+s.id+'">Acak ulang</button>':'')+
+      '<button class="btn sm" data-act="qrAsesmen" data-id="'+s.id+'">QR asesmen</button>'+
       '<button class="btn sm" data-act="big" data-id="'+s.id+'">Layar penuh</button></div></div>';
   });
   return h+'</div>';
@@ -590,6 +650,8 @@ var A={
   regen:function(el){if(!bolehUbah(byId(el.dataset.id)))return;var s=Object.assign({},byId(el.dataset.id));s.token=genToken();simpanItem(s,false).then(function(){render()},galatToast)},
   big:function(el){ui.big=el.dataset.id;renderOverlay()},
   closeBig:function(){ui.big=null;renderOverlay()},
+  qrAsesmen:function(el){openQr(el.dataset.id)},
+  closeQr:function(){closeQr()},
   copyLink:function(el){var s=byId(el.dataset.id),u=s[el.dataset.k];if(!u){toast('Tautan masih kosong');return}copy(u,'Tautan')},
   closeDlg:function(){ui.dlg=null;ui.akunMsg='';renderOverlay()},
   akun:function(){ui.dlg='akun';ui.akunMsg='';renderOverlay()},
@@ -666,13 +728,14 @@ document.addEventListener('submit',function(e){
   if(btn)btn.disabled=true;
   simpanItem(base,baru).then(function(){ui.form=null;ui.formMsg='';render()},function(er){ui.form=Object.assign({},ui.form,d);ui.formMsg=er.message;render()});
 });
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(ui.big){ui.big=null;renderOverlay()}else if(ui.dlg){ui.dlg=null;renderOverlay()}}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(ui.qr){closeQr()}else if(ui.big){ui.big=null;renderOverlay()}else if(ui.dlg){ui.dlg=null;renderOverlay()}}});
 
 /* ---------- jam & penyegaran ---------- */
 var tick=0;
 setInterval(function(){
   var n=new Date(),c=$('#clk');if(c)c.textContent=hhmm(n)+':'+pad(n.getSeconds());
   tick++;
+  if(AUTH&&ui.tab==='token'&&(tick%5===0||ui.kode===undefined)&&!document.hidden)loadKode();
   if(tick%20===0&&!document.hidden&&AUTH)refresh();
   var ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
   if(tick%15===0&&AUTH&&!typing&&!ui.form&&!ui.uform&&!ui.dlg){render()}
