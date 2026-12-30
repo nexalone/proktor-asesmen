@@ -15,6 +15,7 @@
   --bg:#eef3fa; --tint:#dce7f9; --surface:#ffffff; --surface2:#e9eff8; --fg:#1c2842; --muted:#5f6d88; --line:#dbe3f0;
   --accent:#3d64bd; --accent-fg:#ffffff; --accent-soft:#e1eafa; --accent-line:#b9ccf0;
   --ok:#1f7355; --ok-soft:#dcf2e8; --warn:#85600f; --warn-soft:#fbefcc; --bad:#a53a46; --bad-soft:#fbe3e6; --gold:#e9b82e;
+  --t-sky:#dcebff; --t-sky-b:#b5d3f7; --t-sun:#fff1c4; --t-sun-b:#f2dc90; --t-mint:#d9f4e6; --t-mint-b:#a9e0c4; --t-lil:#ebe3fb; --t-lil-b:#cdbdf0; --t-peach:#ffe5d6; --t-peach-b:#f6c3a6; --t-rose:#fde0e8; --t-rose-b:#f4b9c9;
   --shadow:0 1px 2px rgba(28,40,66,.05),0 12px 30px -16px rgba(28,40,66,.2);
   --sans:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
@@ -24,10 +25,12 @@
     --bg:#0e1525; --tint:#17233f; --surface:#162036; --surface2:#1e2a46; --fg:#e7edf9; --muted:#9aa7c2; --line:#273555;
     --accent:#8db0ff; --accent-fg:#0c1a3c; --accent-soft:#1d2d55; --accent-line:#37508a;
     --ok:#6fd0a7; --ok-soft:#163a2e; --warn:#ecc56a; --warn-soft:#3a2f12; --bad:#f2a0a9; --bad-soft:#3d2128;
+    --t-sky:#1b2f52; --t-sky-b:#2f4f86; --t-sun:#3a3115; --t-sun-b:#675722; --t-mint:#17382d; --t-mint-b:#26604b; --t-lil:#2a2347; --t-lil-b:#4a3f7c; --t-peach:#3b2a20; --t-peach-b:#6a4a37; --t-rose:#3d2230; --t-rose-b:#6b3a50;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -16px rgba(0,0,0,.65); color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
+  --t-sky:#1b2f52; --t-sky-b:#2f4f86; --t-sun:#3a3115; --t-sun-b:#675722; --t-mint:#17382d; --t-mint-b:#26604b; --t-lil:#2a2347; --t-lil-b:#4a3f7c; --t-peach:#3b2a20; --t-peach-b:#6a4a37; --t-rose:#3d2230; --t-rose-b:#6b3a50;
   --bg:#0e1525; --tint:#17233f; --surface:#162036; --surface2:#1e2a46; --fg:#e7edf9; --muted:#9aa7c2; --line:#273555;
   --accent:#8db0ff; --accent-fg:#0c1a3c; --accent-soft:#1d2d55; --accent-line:#37508a;
   --ok:#6fd0a7; --ok-soft:#163a2e; --warn:#ecc56a; --warn-soft:#3a2f12; --bad:#f2a0a9; --bad-soft:#3d2128;
@@ -146,6 +149,15 @@ button.ses.st-soon{background:var(--surface);border-color:var(--line);box-shadow
 .ses.st-habis .ico{background:var(--bad-soft);color:var(--bad)}
 .ses.st-habis .chip{background:var(--bad-soft);color:var(--bad)}
 .ses.st-soon,.ses.st-habis{box-shadow:none}
+.shell .prof{background:var(--t-sky);border-color:var(--t-sky-b)}
+.shell .clockrow{background:var(--t-sun);border-color:var(--t-sun-b)}
+.shell .ses.h0{background:var(--t-mint);border-color:var(--t-mint-b)}
+.shell .ses.h1{background:var(--t-lil);border-color:var(--t-lil-b)}
+.shell .ses.h2{background:var(--t-peach);border-color:var(--t-peach-b)}
+.shell .ses.h3{background:var(--t-rose);border-color:var(--t-rose-b)}
+.rekap td.g{font-weight:800;font-size:1rem;text-align:center}
+.rekap td.g.gA{color:var(--ok)}.rekap td.g.gB{color:var(--accent)}.rekap td.g.gC{color:var(--warn)}.rekap td.g.gD{color:var(--bad)}
+.rekap td.kt{font-weight:600}
 .ses .go{font-size:.84rem;font-weight:700;color:var(--accent-fg);background:var(--accent);border-radius:99px;padding:8px 16px;white-space:nowrap}
 /* dialog */
 .mask{position:fixed;inset:0;background:rgba(14,21,37,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);z-index:60;display:flex;align-items:flex-end;justify-content:center}
@@ -498,20 +510,24 @@ function vConfirm(){
     '<div class="card idc"><div class="av lg" aria-hidden="true">'+esc(ini(p.nama))+'</div><dl class="id"><dt>Nama</dt><dd class="big">'+esc(p.nama)+'</dd><dt>Kelas</dt><dd class="big">'+esc(p.kelas||'-')+'</dd><dt>NISN</dt><dd class="mono">'+esc(p.nisn)+'</dd></dl></div>'+
     '<div class="stack"><button class="btn primary lg" data-act="lanjut">Lanjut</button><button class="btn lg" data-act="ulang">Bukan saya, scan ulang</button></div></div>';
 }
+var HI=0;
 function statCard(s,n){
   var st=status(s,n),time=s.mulai+' - '+s.selesai+' WIB',sub='';
   if(st==='soon')sub='Mulai pukul '+s.mulai+' WIB';
   else if(st==='now')sub='Berakhir pukul '+s.selesai;
   else if(st==='done')sub='Selesai pukul '+fmtJam(doneAt(ST.siswa.nisn,s.id));
+  var hc=' h'+(HI++%4);
   var inner='<div class="ico">'+IC[st]+'</div><div style="min-width:0"><h3>'+esc(lab(s))+'</h3><div class="meta">'+time+'</div>'+
     '<div class="stline"><span class="chip">'+LABEL[st]+'</span>'+(sub?'<span class="sub">'+esc(sub)+'</span>':'')+'</div></div>'+
     (st==='now'?'<span class="go">Mulai</span>':'');
-  if(st==='now')return '<button class="ses st-now" data-act="mulai" data-id="'+esc(s.id)+'">'+inner+'</button>';
-  if(st==='soon')return '<button class="ses st-soon" data-act="belum" data-id="'+esc(s.id)+'">'+inner+'</button>';
-  return '<div class="ses st-'+st+'">'+inner+'</div>';
+  if(st==='now')return '<button class="ses st-now'+hc+'" data-act="mulai" data-id="'+esc(s.id)+'">'+inner+'</button>';
+  if(st==='soon')return '<button class="ses st-soon'+hc+'" data-act="belum" data-id="'+esc(s.id)+'">'+inner+'</button>';
+  return '<div class="ses st-'+st+hc+'">'+inner+'</div>';
 }
 /* ---------- rekap nilai ---------- */
-function predikat(v){return v>=90?'A / Istimewa':v>=80?'B / Baik':v>=75?'C / Cukup':'D / Kurang'}
+var BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+function tglPendek(t){var p=String(t).split('-');return p.length===3?(+p[2])+' '+BLN[+p[1]-1]+' '+p[0].slice(2):t}
+function predikat(v){return v>=90?['A','Istimewa']:v>=80?['B','Baik']:v>=75?['C','Cukup']:['D','Kurang']}
 function loadRekap(){
   if(!modeApi()||!ST.siswa)return Promise.resolve();
   var ids=mine().map(function(s){return s.id});if(!ids.length)return Promise.resolve();
@@ -523,16 +539,18 @@ function vRekap(n){
   var all=mine().sort(function(a,b){return startMs(b)-startMs(a)});if(!all.length)return '';
   var rows=all.map(function(s){
     var r=(ST.rekap||{})[s.id]||{},lokal=!!doneAt(ST.siswa.nisn,s.id),sudah=r.status==='sudah'||lokal,nil=r.nilai,st,ket='-',nl='-';
-    if(sudah){st='<span class="chip ok">Sudah dikerjakan</span>';if(typeof nil==='number'){nl=String(nil).replace('.',',');ket=predikat(nil)}else if(s.linkHasil){nl='\u2026';ket='menunggu'}}
+    var gc='';
+    if(sudah){st='<span class="chip ok">Sudah dikerjakan</span>';if(typeof nil==='number'){var pr=predikat(nil);nl=pr[0];ket=pr[1];gc=' g'+pr[0]}else if(s.linkHasil){nl='\u2026';ket='menunggu'}}
     else if(n>endMs(s))st='<span class="chip bad">Belum dikerjakan</span>';
     else st='<span class="chip wa">Belum</span>';
-    return '<tr><td>'+esc(lab(s))+'<div class="muted small">'+esc(fmtTgl(s.tanggal))+'</div></td><td>'+st+'</td><td class="n">'+nl+'</td><td>'+esc(ket)+'</td></tr>';
+    return '<tr><td>'+esc(lab(s))+'<div class="muted small">'+esc(tglPendek(s.tanggal))+'</div></td><td>'+st+'</td><td class="g'+gc+'">'+nl+'</td><td class="kt">'+esc(ket)+'</td></tr>';
   }).join('');
   return '<div class="rekap"><div class="dayhead">Rekap asesmen</div><div class="tw"><table><thead><tr><th>Asesmen</th><th>Status</th><th>Nilai</th><th>Keterangan</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-    '<p class="legend">A / Istimewa: 90-100 \u00b7 B / Baik: 80-89 \u00b7 C / Cukup: 75-79 \u00b7 D / Kurang: di bawah 75</p></div>';
+    '<p class="legend">A Istimewa: 90-100 \u00b7 B Baik: 80-89 \u00b7 C Cukup: 75-79 \u00b7 D Kurang: di bawah 75</p></div>';
 }
 
 function vJadwal(){
+  HI=0;
   var n=now(),today=tglWib(n),all=mine().sort(function(a,b){return startMs(a)-startMs(b)});
   var past=all.filter(function(s){return s.tanggal<today}),cur=all.filter(function(s){return s.tanggal>=today});
   var h='<div class="shell">'+schRow()+'<div class="prof"><div class="av" aria-hidden="true">'+esc(ini(ST.siswa.nama))+'</div>'+
