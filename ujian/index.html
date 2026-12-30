@@ -47,13 +47,20 @@ button,input,select,textarea{font:inherit;color:inherit}
 .brand{margin-bottom:18px}
 .schrow{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .schrow .logo{height:48px;width:auto;flex:none;filter:drop-shadow(0 4px 8px rgba(40,70,150,.22))}
-.sch{font-size:.86rem;letter-spacing:.05em;text-transform:uppercase;color:var(--fg);font-weight:700;line-height:1.3}
+.sch{font-size:1.12rem;letter-spacing:.05em;text-transform:uppercase;color:var(--fg);font-weight:700;line-height:1.3}
 .sch .al{display:block;text-transform:none;letter-spacing:0;font-weight:400;font-size:.8rem;color:var(--muted);margin-top:3px;line-height:1.4;text-wrap:balance}
 .schrow.lg{flex-direction:column;justify-content:center;text-align:center;gap:12px;margin-bottom:26px}
 .schrow.lg .sch{text-align:center}
 .schrow.lg .sch .al{text-align:center;margin-inline:auto}
 .schrow.lg .logo{height:92px}
-.schrow.lg .sch{font-size:clamp(1rem,5vw,1.3rem);letter-spacing:.03em;line-height:1.2;min-width:0}
+.schrow.hr{margin-bottom:6px}.schrow.lg.hr{margin-bottom:8px}
+.ruang{display:inline-block;font-weight:800;font-size:.78rem;letter-spacing:.3em;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:99px;padding:4px 14px 4px 17px;margin-bottom:16px}
+.schwrap.lg{text-align:center}.schwrap.lg .ruang{margin-bottom:24px}
+.av{position:relative;cursor:pointer;overflow:visible;font:inherit;padding:0}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.av .cam{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:flex;align-items:center;justify-content:center;border:2px solid var(--surface)}
+.av .cam svg{width:11px;height:11px}
+.schrow.lg .sch{font-size:clamp(1.25rem,6.4vw,1.7rem);letter-spacing:.03em;line-height:1.2;min-width:0}
 .schrow.lg .sch .al{font-size:clamp(.74rem,3.2vw,.84rem)}
 .brand .ttl{text-align:center}
 .brand .ttl h1{margin:0 0 6px;font-size:1.95rem;letter-spacing:.01em;font-weight:700}
@@ -483,8 +490,8 @@ function onScanned(txt,fromCam){
 /* ---------- tampilan ---------- */
 function schRow(big){
   if(!C.sekolah&&!C.logo)return '';
-  return '<div class="schrow'+(big?' lg':'')+'">'+(C.logo?'<img class="logo" src="'+esc(C.logo)+'" alt="Logo '+esc(C.sekolah)+'" onerror="this.remove()">':'')+
-    (C.sekolah?'<div class="sch">'+esc(C.sekolah)+(big&&C.alamat?'<span class="al">'+esc(C.alamat)+'</span>':'')+'</div>':'')+'</div>';
+  return '<div class="schwrap'+(big?' lg':'')+'"><div class="schrow hr'+(big?' lg':'')+'">'+(C.logo?'<img class="logo" src="'+esc(C.logo)+'" alt="Logo '+esc(C.sekolah)+'" onerror="this.remove()">':'')+
+    (C.sekolah?'<div class="sch">'+esc(C.sekolah)+(big&&C.alamat?'<span class="al">'+esc(C.alamat)+'</span>':'')+'</div>':'')+'</div><div class="ruang">RUANG ASESMEN</div></div>';
 }
 function head(title,sub){
   return '<header class="brand">'+schRow(true)+'<div class="ttl"><h1>'+esc(title)+'</h1>'+(sub?'<p class="muted">'+esc(sub)+'</p>':'')+'</div></header>';
@@ -549,11 +556,35 @@ function vRekap(n){
     '<p class="legend">A Istimewa: 90-100 \u00b7 B Baik: 80-89 \u00b7 C Cukup: 75-79 \u00b7 D Kurang: di bawah 75</p></div>';
 }
 
+/* ---------- foto selfie & login tersimpan ---------- */
+function fotoGet(n){try{return localStorage.getItem('ujian.foto.'+n)||''}catch(e){return ''}}
+function fotoHtml(){var f=ST.siswa?fotoGet(ST.siswa.nisn):'';return f?'<img src="'+f+'" alt="Foto '+esc(ST.siswa.nama)+'">':esc(ini(ST.siswa.nama))}
+var fotoIn=null;
+function fotoPilih(){
+  if(!fotoIn){
+    fotoIn=document.createElement('input');fotoIn.type='file';fotoIn.accept='image/*';fotoIn.setAttribute('capture','user');fotoIn.hidden=true;document.body.appendChild(fotoIn);
+    fotoIn.addEventListener('change',function(){
+      var f=fotoIn.files&&fotoIn.files[0];fotoIn.value='';if(!f||!ST.siswa)return;var nisn=ST.siswa.nisn;
+      var img=new Image(),u=URL.createObjectURL(f);
+      img.onload=function(){
+        var c=document.createElement('canvas'),z=192;c.width=c.height=z;var m=Math.min(img.width,img.height);
+        c.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,z,z);URL.revokeObjectURL(u);
+        try{localStorage.setItem('ujian.foto.'+nisn,c.toDataURL('image/jpeg',.82));toast('Foto tersimpan di perangkat ini')}catch(e){toast('Foto tidak bisa disimpan')}
+        if(ST.view==='jadwal')render();
+      };
+      img.onerror=function(){URL.revokeObjectURL(u);toast('Foto tidak bisa dibaca')};img.src=u;
+    });
+  }
+  fotoIn.click();
+}
+function siswaSimpan(o){try{if(o)localStorage.setItem(SK,JSON.stringify(o));else localStorage.removeItem(SK)}catch(e){}}
+function siswaBaca(){try{var o=JSON.parse(localStorage.getItem(SK));return o&&o.nisn?o:null}catch(e){return null}}
+
 function vJadwal(){
   HI=0;
   var n=now(),today=tglWib(n),all=mine().sort(function(a,b){return startMs(a)-startMs(b)});
   var past=all.filter(function(s){return s.tanggal<today}),cur=all.filter(function(s){return s.tanggal>=today});
-  var h='<div class="shell">'+schRow()+'<div class="prof"><div class="av" aria-hidden="true">'+esc(ini(ST.siswa.nama))+'</div>'+
+  var h='<div class="shell">'+schRow()+'<div class="prof"><button type="button" class="av" data-act="foto" aria-label="Ambil foto selfie">'+fotoHtml()+'<span class="cam" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button>'+
     '<div class="who"><b>'+esc(ST.siswa.nama)+'</b><span>Kelas '+esc(ST.siswa.kelas||'-')+' \u00b7 NISN '+esc(ST.siswa.nisn)+'</span></div>'+
     '<button class="btn sm ghost" data-act="keluar">Keluar</button></div>'+
     '<div class="clockrow"><span class="clk" id="clk">'+fmtJamDetik(n)+'</span><span class="muted small">WIB \u00b7 '+esc(ST.syncNote)+'</span></div>'+
@@ -706,12 +737,13 @@ function selesaiUjian(why){
   setDone(ST.siswa.nisn,a.id);
   ST.akhir={why:why,mapel:a.mapel};ST.aktif=null;sset(AK,null);ST.dlg=null;ST.view='akhir';render();
 }
-function logout(){ST.rekap=null;ST.siswa=null;ST.pending=null;ST.aktif=null;ST.msg=null;sset(SK,null);sset(AK,null)}
+function logout(){ST.rekap=null;ST.siswa=null;ST.pending=null;ST.aktif=null;ST.msg=null;sset(SK,null);siswaSimpan(null);sset(AK,null)}
 var A={
   scanStart:function(){startScan()},
   siswaUlang:function(){loadSiswa()},
-  lanjut:function(){ST.siswa=ST.pending;ST.pending=null;sset(SK,ST.siswa);ST.view='jadwal';ST.showPast=false;ST.rekap=null;render();loadJadwal().then(loadRekap).then(function(){if(ST.view==='jadwal')render()})},
+  lanjut:function(){ST.siswa=ST.pending;ST.pending=null;sset(SK,ST.siswa);siswaSimpan(ST.siswa);ST.view='jadwal';ST.showPast=false;ST.rekap=null;render();loadJadwal().then(loadRekap).then(function(){if(ST.view==='jadwal')render()})},
   ulang:function(){ST.pending=null;ST.view='login';render()},
+  foto:function(){fotoPilih()},
   keluar:function(){logout();ST.view='login';render()},
   muat:function(){loadJadwal().then(loadRekap).then(function(){if(ST.view==='jadwal')render();toast(ST.jadwalState==='ok'?'Jadwal dimuat ulang':'Jadwal belum bisa dimuat')})},
   past:function(){ST.showPast=true;render()},
@@ -746,7 +778,7 @@ setInterval(function(){
 
 /* ---------- mulai ---------- */
 function init(){
-  var sw=sget(SK),ak=sget(AK);
+  var sw=sget(SK)||siswaBaca(),ak=sget(AK);if(sw&&sw.nisn)sset(SK,sw);
   if(sw&&sw.nisn){
     ST.siswa=sw;ST.view='jadwal';render();
     loadJadwal().then(function(){loadRekap().then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()})});
