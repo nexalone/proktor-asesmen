@@ -205,7 +205,7 @@ function pesanGalat(e){return isNet(e)?apiProbe():Promise.resolve(e.message)}
 function jam(d){return d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}
 function simpanAuth(){try{if(AUTH)localStorage.setItem(AK,JSON.stringify(AUTH));else localStorage.removeItem(AK)}catch(e){}}
 function keluar(pesan){
-  AUTH=null;ME=null;S={sessions:[],users:[],rev:-1,updated:''};simpanAuth();
+  ui.nilai=null;AUTH=null;ME=null;S={sessions:[],users:[],rev:-1,updated:''};simpanAuth();
   ui.form=null;ui.dlg=null;ui.uform=null;ui.tab='ringkasan';ui.loginMsg=pesan||'';render();
 }
 var BATAS=20;
@@ -323,7 +323,7 @@ function safeUrl(u){return /^https?:\/\//i.test(u||'')?u:''}
 function openBtn(u,txt){var s=safeUrl(u);return s?'<a class="btn sm" href="'+esc(s)+'" target="_blank" rel="noopener noreferrer">'+txt+'</a>':'<button class="btn sm" disabled>'+txt+'</button>'}
 
 /* ---------- render ---------- */
-var TABS=[['ringkasan','Ringkasan'],['jadwal','Jadwal'],['token','Token'],['tautan','Soal & Hasil']];
+var TABS=[['ringkasan','Ringkasan'],['jadwal','Jadwal'],['token','Token'],['tautan','Soal & Hasil'],['nilai','Nilai']];
 function vLogin(){
   var showUrl=!apiUrl()||ui.urlBad;
   return '<header class="top"><div><h1>Proktor Asesmen</h1><div class="sub">Panel pengawas ujian: jadwal, token, serta tautan soal dan hasil</div></div></header>'+appsBar()+
@@ -348,7 +348,7 @@ function render(){
   h+='<nav class="tabs" role="tablist">'+tabs.map(function(t){return '<button role="tab" aria-selected="'+(ui.tab===t[0])+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+
     '<button data-act="akun" style="margin-left:auto">'+esc((ME&&ME.nama)||AUTH.nama||AUTH.u||'Akun')+' &middot; '+(isAdmin()?'Admin':'Petugas')+'</button></nav>';
   h+=syNotice();
-  h+=({ringkasan:vRingkasan,jadwal:vJadwal,token:vToken,tautan:vTautan,pengguna:vPengguna})[ui.tab](now);
+  h+=({ringkasan:vRingkasan,jadwal:vJadwal,token:vToken,tautan:vTautan,nilai:vNilai,pengguna:vPengguna})[ui.tab](now);
   $('#app').innerHTML=h;
   renderOverlay();
 }
@@ -453,6 +453,61 @@ function vTautan(now){
   return h+'</tbody></table></div>';
 }
 
+/* ---------- nilai ---------- */
+function sesiNilai(){
+  return S.sessions.filter(function(x){return isAdmin()||(ME&&x.oleh===ME.u)}).sort(function(a,b){return (b.tanggal+b.mulai)<(a.tanggal+a.mulai)?-1:1});
+}
+function fmtNilai(n){return Number(n).toLocaleString('id-ID',{maximumFractionDigits:2})}
+function vNilai(){
+  var l=sesiNilai(),n=ui.nilai||{},h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Nilai</h2></div>'+
+    '<div class="muted small" style="margin:-6px 0 12px">'+(isAdmin()?'Admin dapat melihat nilai semua jadwal.':'Anda hanya melihat nilai jadwal yang Anda buat.')+' Nilai = skor / skor maksimal x 100, dibaca dari Spreadsheet hasil (tautan hasil pada tab Soal &amp; Hasil).</div>';
+  if(!l.length)return h+'<div class="panel muted">Belum ada jadwal'+(isAdmin()?'':' buatan Anda')+'.</div>';
+  h+='<div class="row" style="margin-bottom:14px"><label class="fld" style="flex:1;min-width:240px;margin:0">Pilih jadwal<select id="n_sesi"><option value="">Pilih jadwal...</option>'+
+    l.map(function(x){return '<option value="'+x.id+'"'+(n.id===x.id?' selected':'')+(x.linkHasil?'':' disabled')+'>'+esc(lab(x))+' - kelas '+esc(x.kelas||'semua')+' - '+esc(x.tanggal)+(x.linkHasil?'':' (tautan hasil belum diisi)')+'</option>'}).join('')+
+    '</select></label>'+(n.id?'<button class="btn" data-act="nilaiMuat">Muat ulang</button>':'')+'</div>';
+  if(n.loading)return h+'<div class="panel muted" role="status">Memuat nilai dari Spreadsheet...</div>';
+  if(n.err)return h+'<div class="notice warn"><span>'+esc(n.err)+'</span></div>';
+  var d=n.data;if(!d)return h+'<div class="panel muted">Pilih jadwal untuk menampilkan nilai.</div>';
+  h+='<div class="panel"><div class="between" style="align-items:flex-start;gap:12px"><div>'+
+    '<div class="muted small">Nama Asesmen</div><h2 style="margin:0 0 8px">'+esc(d.sesi.asesmen||'-')+'</h2>'+
+    '<div class="muted small">Mata Pelajaran</div><h2 style="margin:0">'+esc(d.sesi.mapel)+'</h2>'+
+    '<div class="muted small" style="margin-top:6px">Kelas '+esc(d.sesi.kelas||'semua')+' &middot; '+esc(d.sesi.tanggal)+' &middot; '+d.total+' siswa</div></div>'+
+    '<button class="btn primary" data-act="xls"'+(d.baris.length?'':' disabled')+'>Unduh XLS</button></div></div>';
+  (d.catatan||[]).forEach(function(c){h+='<div class="muted small" style="margin:8px 0">'+esc(c)+'</div>'});
+  h+='<div class="tbl"><table><thead><tr><th>NISN</th><th>Nama</th><th>Kelas</th><th style="text-align:right">Nilai</th></tr></thead><tbody>'+
+    (d.baris.length?d.baris.map(function(r){return '<tr><td>'+esc(r.nisn)+'</td><td>'+esc(r.nama||'-')+(r.terdaftar?'':' <span class="muted small">(tidak terdaftar)</span>')+'</td><td>'+esc(r.kelas||'-')+'</td><td style="text-align:right"><b>'+fmtNilai(r.nilai)+'</b></td></tr>'}).join(''):'<tr><td colspan="4" class="muted">Belum ada jawaban.</td></tr>')+
+    '</tbody></table></div>';
+  return h;
+}
+function muatNilai(id){
+  if(!id){ui.nilai=null;render();return}
+  ui.nilai={id:id,loading:true};render();
+  api('hasil',{id:id}).then(function(j){ui.nilai={id:id,data:j};render()},function(e){pesanGalat(e).then(function(t){ui.nilai={id:id,err:t};render()})});
+}
+function muatXlsx(){
+  if(window.XLSX)return Promise.resolve();
+  return new Promise(function(ok,no){var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=ok;sc.onerror=function(){no(new Error('xlsx'))};document.head.appendChild(sc)});
+}
+function simpanBerkas(blob,nama){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nama;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000)}
+function unduhXls(){
+  var d=ui.nilai&&ui.nilai.data;if(!d)return;
+  var nm=('Nilai-'+(d.sesi.asesmen||'')+'-'+d.sesi.mapel).replace(/[^A-Za-z0-9._-]+/g,'_').replace(/_+/g,'_');
+  muatXlsx().then(function(){
+    var aoa=[['Nama Asesmen',d.sesi.asesmen||'-'],['Mata Pelajaran',d.sesi.mapel],[],['NISN','Nama','Kelas','Nilai']].concat(d.baris.map(function(r){return [String(r.nisn),r.nama||'',r.kelas||'',r.nilai]}));
+    var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:14},{wch:34},{wch:8},{wch:8}];
+    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Nilai');
+    XLSX.writeFile(wb,nm+'.xls',{bookType:'biff8'});
+    toast('Berkas XLS diunduh');
+  },function(){
+    /* tanpa internet ke pustaka Excel: tabel HTML yang tetap dibuka Excel sebagai .xls */
+    var e=function(x){return esc(String(x==null?'':x))};
+    var t='<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table>'+
+      '<tr><td>Nama Asesmen</td><td>'+e(d.sesi.asesmen||'-')+'</td></tr><tr><td>Mata Pelajaran</td><td>'+e(d.sesi.mapel)+'</td></tr><tr></tr>'+
+      '<tr><th>NISN</th><th>Nama</th><th>Kelas</th><th>Nilai</th></tr>'+
+      d.baris.map(function(r){return '<tr><td style="mso-number-format:\'\\@\'">'+e(r.nisn)+'</td><td>'+e(r.nama)+'</td><td>'+e(r.kelas)+'</td><td>'+r.nilai+'</td></tr>'}).join('')+'</table></body></html>';
+    simpanBerkas(new Blob(['\ufeff'+t],{type:'application/vnd.ms-excel'}),nm+'.xls');toast('Berkas XLS diunduh');
+  });
+}
 function vPengguna(){
   var u=ui.uform,h='<div class="between" style="margin-bottom:14px"><h2 style="margin:0">Pengguna</h2>'+(u?'':'<button class="btn primary" data-act="uadd">Tambah pengguna</button>')+'</div>'+
     '<div class="muted small" style="margin:-6px 0 12px">Admin mengatur semuanya. Petugas hanya dapat menambah jadwal. Admin utama (pengguna admin) memakai PROKTOR_KEY di Cloudflare.</div>';
@@ -536,6 +591,8 @@ var A={
   closeDlg:function(){ui.dlg=null;ui.akunMsg='';renderOverlay()},
   akun:function(){ui.dlg='akun';ui.akunMsg='';renderOverlay()},
   keluar:function(){keluar('')},
+  nilaiMuat:function(){muatNilai(ui.nilai&&ui.nilai.id)},
+  xls:function(){unduhXls()},
   syncNow:function(){ui.refBusy=false;setSy('busy');render();refresh()},
   terbitUlang:function(){ui.akunMsg='Menerbitkan...';var m=$('#akunMsg');if(m)m.textContent=ui.akunMsg;
     api('terbitUlang',{}).then(function(j){adopt(j);ui.akunMsg=j.terbit?'Jadwal berhasil diterbitkan ke GitHub.':'Gagal menerbitkan ke GitHub. Periksa PUBLIK_TOKEN di Cloudflare.'},function(e){return pesanGalat(e).then(function(t){ui.akunMsg=t})}).then(function(){var m2=$('#akunMsg');if(m2)m2.textContent=ui.akunMsg})},
@@ -558,6 +615,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('change',function(e){
   var el=e.target;
+  if(el.id==='n_sesi'){muatNilai(el.value);return}
   if(el.id==='f_asesmen'){var li=$('#f_asesmenLain');if(li){li.hidden=el.value!=='__lain';if(!li.hidden)li.focus()}return}
   var a=el.dataset&&el.dataset.act;if(!a)return;
   var s0=byId(el.dataset.id);if(!s0||!bolehUbah(s0))return;
