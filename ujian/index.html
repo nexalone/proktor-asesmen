@@ -12,29 +12,13 @@
 <style>
 /* Layout: satu kolom sempit untuk ponsel; latar biru pucat dengan kartu putih berbayangan halus, aksen emas dari logo hanya di garis pindai dan peringatan waktu */
 :root{
-  --bg:#eef3fa; --tint:#dce7f9; --surface:#ffffff; --surface2:#e9eff8; --fg:#1c2842; --muted:#5f6d88; --line:#dbe3f0;
-  --accent:#3d64bd; --accent-fg:#ffffff; --accent-soft:#e1eafa; --accent-line:#b9ccf0;
-  --ok:#1f7355; --ok-soft:#dcf2e8; --warn:#85600f; --warn-soft:#fbefcc; --bad:#a53a46; --bad-soft:#fbe3e6; --gold:#e9b82e;
-  --t-sky:#dcebff; --t-sky-b:#b5d3f7; --t-sun:#fff1c4; --t-sun-b:#f2dc90; --t-mint:#d9f4e6; --t-mint-b:#a9e0c4; --t-lil:#ebe3fb; --t-lil-b:#cdbdf0; --t-peach:#ffe5d6; --t-peach-b:#f6c3a6; --t-rose:#fde0e8; --t-rose-b:#f4b9c9;
-  --shadow:0 1px 2px rgba(28,40,66,.05),0 12px 30px -16px rgba(28,40,66,.2);
+  --bg:#0a1a3f; --tint:#122c68; --surface:#14306b; --surface2:#1c3d82; --fg:#eef3ff; --muted:#a9b8de; --line:#2b4b8f;
+  --accent:#8db0ff; --accent-fg:#0a1a3f; --accent-soft:#1f3f86; --accent-line:#3f64b8;
+  --ok:#6fd0a7; --ok-soft:#12493a; --warn:#f2cf74; --warn-soft:#4b3d12; --bad:#ff9fab; --bad-soft:#5a2434; --gold:#e9b82e;
+  --t-sky:#1f4c9c; --t-sky-b:#3f74cc; --t-sun:#5c4a12; --t-sun-b:#8d7420; --t-mint:#135c48; --t-mint-b:#25876a; --t-lil:#3d3382; --t-lil-b:#6459b8; --t-peach:#6e3b1e; --t-peach-b:#a2633a; --t-rose:#6e2a4a; --t-rose-b:#a5486f;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -16px rgba(0,0,0,.65); color-scheme:dark;
   --sans:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#0e1525; --tint:#17233f; --surface:#162036; --surface2:#1e2a46; --fg:#e7edf9; --muted:#9aa7c2; --line:#273555;
-    --accent:#8db0ff; --accent-fg:#0c1a3c; --accent-soft:#1d2d55; --accent-line:#37508a;
-    --ok:#6fd0a7; --ok-soft:#163a2e; --warn:#ecc56a; --warn-soft:#3a2f12; --bad:#f2a0a9; --bad-soft:#3d2128;
-    --t-sky:#1b2f52; --t-sky-b:#2f4f86; --t-sun:#3a3115; --t-sun-b:#675722; --t-mint:#17382d; --t-mint-b:#26604b; --t-lil:#2a2347; --t-lil-b:#4a3f7c; --t-peach:#3b2a20; --t-peach-b:#6a4a37; --t-rose:#3d2230; --t-rose-b:#6b3a50;
-    --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -16px rgba(0,0,0,.65); color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --t-sky:#1b2f52; --t-sky-b:#2f4f86; --t-sun:#3a3115; --t-sun-b:#675722; --t-mint:#17382d; --t-mint-b:#26604b; --t-lil:#2a2347; --t-lil-b:#4a3f7c; --t-peach:#3b2a20; --t-peach-b:#6a4a37; --t-rose:#3d2230; --t-rose-b:#6b3a50;
-  --bg:#0e1525; --tint:#17233f; --surface:#162036; --surface2:#1e2a46; --fg:#e7edf9; --muted:#9aa7c2; --line:#273555;
-  --accent:#8db0ff; --accent-fg:#0c1a3c; --accent-soft:#1d2d55; --accent-line:#37508a;
-  --ok:#6fd0a7; --ok-soft:#163a2e; --warn:#ecc56a; --warn-soft:#3a2f12; --bad:#f2a0a9; --bad-soft:#3d2128;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -16px rgba(0,0,0,.65); color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -162,6 +146,18 @@ button.ses.st-soon{background:var(--surface);border-color:var(--line);box-shadow
 .shell .ses.h1{background:var(--t-lil);border-color:var(--t-lil-b)}
 .shell .ses.h2{background:var(--t-peach);border-color:var(--t-peach-b)}
 .shell .ses.h3{background:var(--t-rose);border-color:var(--t-rose-b)}
+.shell button.ses.st-now{background:#ffd966;border-color:#ffe9a3;color:#1a2547;box-shadow:0 0 0 3px rgba(255,217,102,.25),0 10px 26px -12px rgba(255,217,102,.6)}
+.shell button.ses.st-soon{background:#a9ceff;border-color:#d4e6ff;color:#0f2150;box-shadow:0 8px 22px -12px rgba(169,206,255,.55)}
+.shell button.ses.st-now h3,.shell button.ses.st-soon h3{color:inherit}
+.shell button.ses.st-now .meta{color:#4a3d10}.shell button.ses.st-soon .meta{color:#2f4a80}
+.shell button.ses.st-now .sub{color:#4a3d10}.shell button.ses.st-soon .sub{color:#2f4a80}
+.shell button.ses.st-now .chip,.shell button.ses.st-soon .chip{background:#fff;color:#1a2547;border:0}
+.shell button.ses.st-now .ico{background:#1a2547;color:#ffd966}.shell button.ses.st-soon .ico{background:#0f2150;color:#a9ceff}
+.shell button.ses.st-now .go{background:#1a2547;color:#fff}
+.schwrap:not(.lg){background:linear-gradient(120deg,var(--t-sky),var(--accent-soft));border:1px solid var(--t-sky-b);border-radius:22px;padding:14px 16px 12px;margin-bottom:14px;box-shadow:var(--shadow)}
+.schwrap:not(.lg) .schrow{margin-bottom:8px}.schwrap:not(.lg) .ruang{margin-bottom:0}
+.schwrap.lg .ruang{display:block;background:none;border:0;padding:0;margin:4px 0 8px;font-size:clamp(1.5rem,8vw,2.1rem);letter-spacing:.14em;color:var(--fg)}
+.schwrap.lg .schrow{margin-bottom:10px}
 .rekap td.g{font-weight:800;font-size:1rem;text-align:center}
 .rekap td.g.gA{color:var(--ok)}.rekap td.g.gB{color:var(--accent)}.rekap td.g.gC{color:var(--warn)}.rekap td.g.gD{color:var(--bad)}
 .rekap td.kt{font-weight:600}
@@ -494,10 +490,10 @@ function schRow(big){
     (C.sekolah?'<div class="sch">'+esc(C.sekolah)+(big&&C.alamat?'<span class="al">'+esc(C.alamat)+'</span>':'')+'</div>':'')+'</div><div class="ruang">RUANG ASESMEN</div></div>';
 }
 function head(title,sub){
-  return '<header class="brand">'+schRow(true)+'<div class="ttl"><h1>'+esc(title)+'</h1>'+(sub?'<p class="muted">'+esc(sub)+'</p>':'')+'</div></header>';
+  return '<header class="brand">'+schRow(true)+'<div class="ttl">'+(title?'<h1>'+esc(title)+'</h1>':'')+(sub?'<p class="muted">'+esc(sub)+'</p>':'')+'</div></header>';
 }
 function vLogin(){
-  return '<div class="shell">'+head('Asesmen','Scan QR kartu ujian Anda.')+
+  return '<div class="shell">'+head('','Scan QR kartu ujian Anda.')+
     '<div class="scan"><video id="vid" muted playsinline></video><div class="frame"></div><div class="ph" id="ph">Kamera belum aktif</div></div>'+
     '<div id="smsg" class="smsg" role="status"></div>'+
     '<div class="scanact"><button class="btn" data-act="scanStart">Aktifkan kamera</button></div>'+
