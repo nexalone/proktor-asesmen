@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Alamat browser asesmen (folder ujian di GitHub Pages). Ubah di sini bila alamatnya berbeda. -->
+    <string name="url_app" translatable="false">https://nexalone.github.io/proktor-asesmen/ujian/</string>
+    <!-- Alamat Worker ujian di Cloudflare (untuk memeriksa kode keluar dari Proktor). -->
+    <string name="url_api" translatable="false">https://ujian.sis-smpn1xwd.workers.dev</string>
+    <string name="app_name" translatable="false">Ruang Asesmen</string>
+</resources>
