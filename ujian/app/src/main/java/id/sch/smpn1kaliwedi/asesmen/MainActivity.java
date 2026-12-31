@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -56,7 +57,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private LinearLayout cover;
     private TextView coverText;
-    private Button keluarBtn;
+    private boolean overlay = false;
     private ValueCallback<Uri[]> pilihFile;
     private PermissionRequest izinWeb;
     private boolean izinKeluar = false, dialogAktif = false, pickerAktif = false;
@@ -66,7 +67,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        android.widget.Toast.makeText(this, "Ruang Asesmen v1.1", android.widget.Toast.LENGTH_LONG).show();
+        android.widget.Toast.makeText(this, "Ruang Asesmen v1.2", android.widget.Toast.LENGTH_LONG).show();
         // Anti screenshot, rekam layar, dan pratinjau di daftar aplikasi terbaru.
         // Anti screenshot/rekam layar baru dipasang saat ujian dimulai (lihat aturProteksi).
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -80,6 +81,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Jembatan(), "AsesmenNative");
         web.setOnLongClickListener(v -> true);
         web.setLongClickable(false);
+        web.setFilterTouchesWhenObscured(true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -149,18 +151,6 @@ public class MainActivity extends Activity {
         });
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Tombol Keluar milik aplikasi (kecil, pojok kiri bawah).
-        keluarBtn = new Button(this);
-        keluarBtn.setText("Keluar (v1.1)");
-        keluarBtn.setAllCaps(false);
-        keluarBtn.setTextSize(12);
-        keluarBtn.setAlpha(0.8f);
-        keluarBtn.setVisibility(View.GONE);
-        keluarBtn.setOnClickListener(v -> klikKeluar());
-        FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 110, Gravity.BOTTOM | Gravity.START);
-        kp.setMargins(16, 0, 0, 16);
-        root.addView(keluarBtn, kp);
-
         // Penutup layar penuh saat aplikasi kehilangan fokus / mode terbagi / belum disematkan.
         cover = new LinearLayout(this);
         cover.setOrientation(LinearLayout.VERTICAL);
@@ -210,14 +200,17 @@ public class MainActivity extends Activity {
         proteksi = hidup;
         if (hidup) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            keluarBtn.setVisibility(View.VISIBLE);
+            if (android.os.Build.VERSION.SDK_INT >= 31) { try { getWindow().setHideOverlayWindows(true); } catch (Exception ignore) { } }
+            h.removeCallbacks(jaga); h.postDelayed(jaga, 1000);
             sembunyikanBar();
             aktifkanPin();
             cek();
             h.postDelayed(this::cek, 1500);
         } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            keluarBtn.setVisibility(View.GONE);
+            overlay = false;
+            h.removeCallbacks(jaga);
+            if (android.os.Build.VERSION.SDK_INT >= 31) { try { getWindow().setHideOverlayWindows(false); } catch (Exception ignore) { } }
             try { if (tersemat()) stopLockTask(); } catch (Exception ignore) { }
             cover.setVisibility(View.GONE);
             web.setVisibility(View.VISIBLE);
@@ -228,6 +221,7 @@ public class MainActivity extends Activity {
     /** Dipanggil halaman web: AsesmenNative.mulai() saat soal dibuka, AsesmenNative.selesai() saat selesai/keluar. */
     private class Jembatan {
         @JavascriptInterface public void mulai() { runOnUiThread(() -> aturProteksi(true)); }
+        @JavascriptInterface public void keluar() { runOnUiThread(() -> klikKeluar()); }
         @JavascriptInterface public void selesai() { runOnUiThread(() -> aturProteksi(false)); }
     }
 
@@ -241,7 +235,9 @@ public class MainActivity extends Activity {
     private void cek() {
         if (izinKeluar) return;
         if (!proteksi) { cover.setVisibility(View.GONE); web.setVisibility(View.VISIBLE); return; }
-        if (isInMultiWindowMode() || isInPictureInPictureMode()) {
+        if (overlay) {
+            tutup("Ada aplikasi mengambang / jendela lain yang menutupi layar.\nTutup aplikasi tersebut lalu ketuk Kembali ke ujian.");
+        } else if (isInMultiWindowMode() || isInPictureInPictureMode() || jendelaKecil()) {
             tutup("Layar terbagi, jendela melayang, dan PiP tidak diizinkan saat asesmen.\nTutup mode tersebut lalu ketuk Kembali ke ujian.");
         } else if (!dialogAktif && !pickerAktif && !hasWindowFocus()) {
             tutup("Aplikasi ujian harus berada di depan.\nKetuk Kembali ke ujian.");
@@ -252,6 +248,40 @@ public class MainActivity extends Activity {
             cover.setVisibility(View.GONE);
             web.setVisibility(View.VISIBLE);
         }
+    }
+
+    /** Jendela mengambang/freeform: ukuran jendela aplikasi lebih kecil dari layar. */
+    private boolean jendelaKecil() {
+        try {
+            android.graphics.Point p = new android.graphics.Point();
+            getWindowManager().getDefaultDisplay().getRealSize(p);
+            View d = getWindow().getDecorView();
+            if (d.getWidth() <= 0 || d.getHeight() <= 0) return false;
+            return d.getWidth() < p.x * 0.9 || d.getHeight() < p.y * 0.8;
+        } catch (Exception e) { return false; }
+    }
+
+    /** Pemeriksaan berkala selama ujian: menangkap jendela mengambang yang tidak mengambil fokus. */
+    private final Runnable jaga = new Runnable() {
+        @Override public void run() {
+            if (!proteksi) return;
+            cek();
+            h.postDelayed(this, 1000);
+        }
+    };
+
+    /** Sentuhan ditolak bila ada jendela lain (aplikasi mengambang) di atas aplikasi ini. */
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (proteksi) {
+            boolean tertutup = (e.getFlags() & (MotionEvent.FLAG_WINDOW_IS_OBSCURED | 0x2)) != 0;
+            if (tertutup) {
+                overlay = true;
+                cek();
+                return true;
+            }
+            if (overlay && e.getAction() == MotionEvent.ACTION_DOWN) overlay = false;
+        }
+        return super.dispatchTouchEvent(e);
     }
 
     private void keDepan() {
@@ -321,7 +351,7 @@ public class MainActivity extends Activity {
         dialogAktif = true;
         new AlertDialog.Builder(this)
                 .setTitle("Keluar dari ujian")
-                .setMessage("Keluar tanpa kode baru bisa 30 menit setelah soal dimulai. Sebelum itu, minta kode keluar kepada proktor.")
+                .setMessage("Sebelum batas waktu yang ditetapkan proktor, keluar memerlukan kode dari proktor.")
                 .setView(et)
                 .setPositiveButton("Keluar", (d, w) -> periksaKode(et.getText().toString().trim()))
                 .setNegativeButton("Batal", null)
