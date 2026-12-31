@@ -860,10 +860,11 @@ function isiIdentitas(url){
   var v={NISN:sw.nisn,NAMA:sw.nama,KELAS:sw.kelas||''};
   return String(url).replace(/(?:\{|%7B)(NISN|NAMA|KELAS)(?:\}|%7D)/gi,function(m,k){return encodeURIComponent(v[k.toUpperCase()])});
 }
+function nat(f){try{if(window.AsesmenNative&&AsesmenNative[f])AsesmenNative[f]()}catch(e){}}
 function mulaiUjian(s,url){
   url=isiIdentitas(url);
   ST.aktif={id:s.id,url:url,mapel:lab(s),end:endMs(s)};
-  sset(AK,ST.aktif);ST.view='ujian';render();
+  sset(AK,ST.aktif);ST.view='ujian';render();nat('mulai');
   if(!NATIVE){amanOn();minta(document.documentElement);updAman();if(lget(PK)[ST.siswa.nisn+'|'+s.id]){aman.lock=true;tampilKunci()}}
 }
 function updExam(n){
@@ -879,8 +880,24 @@ function updExam(n){
 function selesaiUjian(why){
   var a=ST.aktif;if(!a||!ST.siswa)return;
   setDone(ST.siswa.nisn,a.id);
-  ST.akhir={why:why,mapel:a.mapel};ST.aktif=null;sset(AK,null);ST.dlg=null;ST.view='akhir';render();
+  ST.akhir={why:why,mapel:a.mapel};ST.aktif=null;sset(AK,null);ST.dlg=null;
+  var lk=$('#lock');if(lk)lk.remove();aman.lock=false;
+  kembaliJadwal(why==='habis'?'warn':'ok',a.mapel+': '+(why==='habis'?'waktu ujian telah habis, soal sudah ditutup.':'ujian selesai, terima kasih.'));
 }
+// Kembali ke halaman jadwal + daftar nilai (dipakai saat Selesai, waktu habis, dan Keluar atas izin proktor).
+function kembaliJadwal(t,m){
+  nat('selesai');
+  try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen()}catch(e){}
+  ST.view='jadwal';ST.showPast=false;ST.dlg=null;flash(t,m);
+  loadJadwal().then(loadRekap).then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()});
+  setTimeout(function(){loadRekap().then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()})},15000);
+}
+// Dipanggil aplikasi Android setelah kode keluar dari proktor diterima.
+window.keluarUjian=function(){
+  var a=ST.aktif;if(!a||!ST.siswa){nat('selesai');return}
+  ST.aktif=null;sset(AK,null);var lk=$('#lock');if(lk)lk.remove();aman.lock=false;
+  kembaliJadwal('warn',a.mapel+': keluar dari ujian atas izin proktor.');
+};
 function logout(){ST.rekap=null;ST.siswa=null;ST.pending=null;ST.aktif=null;ST.msg=null;sset(SK,null);siswaSimpan(null);sset(AK,null)}
 var A={
   scanStart:function(){startScan()},
@@ -930,7 +947,7 @@ function init(){
     loadJadwal().then(function(){loadRekap().then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()})});
     loadJadwal().then(function(){
       if(ak&&ak.id&&ak.url&&soalOk(ak.url)){
-        if(ak.end-now()>0&&!doneAt(sw.nisn,ak.id)){ST.aktif=ak;ST.view='ujian';render();if(!NATIVE){amanOn();updAman();aman.lock=true;tampilKunci()}return}
+        if(ak.end-now()>0&&!doneAt(sw.nisn,ak.id)){ST.aktif=ak;ST.view='ujian';render();nat('mulai');if(!NATIVE){amanOn();updAman();aman.lock=true;tampilKunci()}return}
         if(!doneAt(sw.nisn,ak.id)){ST.aktif=ak;selesaiUjian('habis');return}
         sset(AK,null);
       }
