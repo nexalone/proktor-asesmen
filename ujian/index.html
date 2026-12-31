@@ -328,8 +328,9 @@ function fmtJamDetik(ms){return new Date(ms).toLocaleTimeString('en-GB',{hour12:
 function tglWib(ms){return new Date(ms).toLocaleDateString('en-CA',{timeZone:TZ})}
 function fmtTgl(tgl){return new Date(tms(tgl,'12:00')).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:TZ})}
 function fmtHMS(ms){var s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);s=s%60;return h+':'+pad(m)+':'+pad(s)}
+function sudahServer(id){var r=ST.rekap&&ST.rekap[id];return !!(r&&r.status==='sudah')}
 function status(s,n){
-  if(ST.siswa&&doneAt(ST.siswa.nisn,s.id))return 'done';
+  if(ST.siswa&&(doneAt(ST.siswa.nisn,s.id)||sudahServer(s.id)))return 'done';
   if(n>endMs(s))return 'habis';
   if(n>=openMs(s))return 'now';
   return 'soon';
@@ -748,7 +749,8 @@ function bukaTiket(tiket){
     if(!s||!mine().some(function(x){return x.id===s.id})){flash('bad','QR ini untuk asesmen kelas lain.');return}
     var st=status(s,now());
     if(st==='soon'){ST.dlg={type:'belum',id:s.id};renderDlg();return}
-    if(st!=='now'){flash('warn','Waktu ujian ini sudah berakhir atau sudah dikerjakan.');return}
+    if(st==='done'){flash('warn','Asesmen ini sudah dikerjakan. Soal tidak dapat dibuka lagi.');return}
+    if(st!=='now'){flash('warn','Waktu ujian ini sudah berakhir.');return}
     if(!s.soal){flash('warn','Soal belum tersedia. Hubungi pengawas ruang.');return}
     return openLink(normTok(j.token),s.id,s.soal).then(function(url){
       if(!soalOk(url))throw new Error('tautan');
@@ -841,6 +843,7 @@ function submitToken(){
   var d=ST.dlg;if(!d||d.type!=='token'||d.busy)return;
   var s=sesiById(d.id),tok=normTok($('#tkIn').value);
   if(!s){ST.dlg=null;renderDlg();return}
+  if(status(s,now())==='done'){ST.dlg=null;renderDlg();flash('warn','Asesmen ini sudah dikerjakan. Soal tidak dapat dibuka lagi.');return}
   if(status(s,now())==='soon'){ST.dlg={type:'belum',id:s.id};renderDlg();return}
   if(tok.length<4){toast('Isi token dari pengawas');return}
   if(!s.soal){ST.dlg=null;renderDlg();flash('warn','Soal belum tersedia. Hubungi pengawas ruang.');return}
@@ -849,6 +852,7 @@ function submitToken(){
     if(!soalOk(url))throw new Error('tautan');
     var st2=status(s,now());
     if(st2==='soon'){ST.dlg={type:'belum',id:s.id};renderDlg();return}
+    if(st2==='done'){ST.dlg=null;renderDlg();flash('warn','Asesmen ini sudah dikerjakan. Soal tidak dapat dibuka lagi.');return}
     if(st2!=='now'){ST.dlg=null;renderDlg();flash('warn','Waktu ujian ini sudah berakhir.');return}
     ST.dlg=null;renderDlg();if(kunciAda(s)){tampilKunci(function(){mulaiUjian(s,url)},s);return}mulaiUjian(s,url);
   },function(){
