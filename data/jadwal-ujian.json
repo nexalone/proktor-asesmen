@@ -1,20 +1,20 @@
 {
-  "updated": "2026-12-29T22:27:35.849Z",
+  "updated": "2026-12-31T09:02:01.058Z",
   "sessions": [
     {
       "id": "1wzmavquy0kq",
       "asesmen": "ASLM1",
       "mapel": "IPA",
       "kelas": "7",
-      "tanggal": "2026-12-30",
+      "tanggal": "2027-01-01",
       "mulai": "08:00",
       "selesai": "09:30",
       "bukaMenit": 0,
       "linkHasil": "https://docs.google.com/spreadsheets/d/1dLDWhS79L44AWUaDwXBuS-dYFlO_JHNi8_rrFIvR90Y/edit?usp=drive_link",
       "soal": {
-        "s": "WVS48YmIPsZyAsMbxDH/eQ==",
-        "i": "sdwcUYlyH6OTFn4O",
-        "c": "cad52mPwXBJTuDdmf5SbdE7a/EgUufZUW6I8caMi7i/PE48cHyaYIRIE4lQmqumVLbYhzPoavU4YEyT87QX/S1Lc+4JkmS+m17PnEqzPtrMlUTp9SL3DhDKl7DGY74CfaOSMigoem+TP9vBooCbZQMOdBVJBBlQ=",
+        "s": "hbbssR/gqbWC+2RtB0zRVg==",
+        "i": "Wjh2IpsvaWSyBtra",
+        "c": "qK1jW019lKqHBre2SyibF7eh0O5jPsdYDVzT/3RcuGamFyId1/6BE5H2jPqnQmgIVIis1gtEFQUbFf+5peVeHi1vB7qoZ5Z/0BE2nTLP3DctxEPvR0mFDA6ZiDXNOtXT0+nC1jQp9O+PlTOhxts11s7nam8VPxk=",
         "n": 150000
       }
     },
