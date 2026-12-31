@@ -892,11 +892,16 @@ function kembaliJadwal(t,m){
   loadJadwal().then(loadRekap).then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()});
   setTimeout(function(){loadRekap().then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()})},15000);
 }
+// Aplikasi Android bertanya: boleh keluar tanpa kode? Ya bila sudah 30 menit sejak jadwal soal dimulai.
+window.bolehKeluar=function(){
+  var a=ST.aktif,s=a&&sesiById(a.id);if(!s)return 'ya';
+  return now()>=startMs(s)+(C.keluarMenit||30)*60000?'ya':'tidak';
+};
 // Dipanggil aplikasi Android setelah kode keluar dari proktor diterima.
 window.keluarUjian=function(){
   var a=ST.aktif;if(!a||!ST.siswa){nat('selesai');return}
   ST.aktif=null;sset(AK,null);var lk=$('#lock');if(lk)lk.remove();aman.lock=false;
-  kembaliJadwal('warn',a.mapel+': keluar dari ujian atas izin proktor.');
+  kembaliJadwal('warn',a.mapel+': Anda keluar dari ujian.');
 };
 function logout(){ST.rekap=null;ST.siswa=null;ST.pending=null;ST.aktif=null;ST.msg=null;sset(SK,null);siswaSimpan(null);sset(AK,null)}
 var A={
