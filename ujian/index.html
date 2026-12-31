@@ -652,6 +652,7 @@ function vTutup(){
 }
 function render(){
   if(ST.view!=='login')stopScan();
+  if(ST.view!=='ujian')nat('selesai');
   var h='';
   switch(ST.view){
     case 'login':h=vLogin();break;
