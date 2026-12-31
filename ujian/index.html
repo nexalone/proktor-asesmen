@@ -633,7 +633,7 @@ function vUjian(){
   var a=ST.aktif;
   return '<div class="exam"><div class="bar"><div class="t"><b>'+esc(a.mapel)+'</b><span>'+esc(ST.siswa.nama)+' \u00b7 Kelas '+esc(ST.siswa.kelas||'-')+'</span></div>'+
     '<div class="cd"><small>Sisa waktu</small><b id="cd">--:--:--</b></div>'+
-    '<button class="btn primary sm" id="fin" data-act="selesai" disabled>Selesai</button></div>'+
+    (NATIVE?'<button class="btn sm" data-act="keluarNat">Keluar</button>':'')+'<button class="btn primary sm" id="fin" data-act="selesai" disabled>Selesai</button></div>'+
     '<div class="hint" id="finh"></div>'+
     '<iframe id="frm" title="Soal ujian" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-modals allow-downloads" referrerpolicy="no-referrer" '+frameAttr(a.url)+'></iframe>'+
     '<div class="foot">'+(NATIVE?'':'<span class="aman" id="aman"></span>')+(/^demo:/.test(a.url)?'Soal contoh':'<a href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">Soal tidak tampil? Buka di tab baru</a>')+'</div></div>';
@@ -896,7 +896,7 @@ function kembaliJadwal(t,m){
 // Aplikasi Android bertanya: boleh keluar tanpa kode? Ya bila sudah 30 menit sejak jadwal soal dimulai.
 window.bolehKeluar=function(){
   var a=ST.aktif,s=a&&sesiById(a.id);if(!s)return 'ya';
-  return now()>=startMs(s)+(C.keluarMenit||30)*60000?'ya':'tidak';
+  return now()>=startMs(s)+(s.keluarMenit||C.keluarMenit||30)*60000?'ya':'tidak';
 };
 // Dipanggil aplikasi Android setelah kode keluar dari proktor diterima.
 window.keluarUjian=function(){
@@ -919,6 +919,7 @@ var A={
   tkBatal:function(){ST.dlg=null;renderDlg()},
   qrDlg:function(){var id=ST.dlg&&ST.dlg.id;ST.dlg={type:'qr',id:id};renderDlg()},
   qrTutup:function(){stopQr();var id=ST.dlg&&ST.dlg.id;ST.dlg=id?{type:'token',id:id}:null;renderDlg()},
+  keluarNat:function(){nat('keluar')},
   selesai:function(){var a=ST.aktif;if(!a||a.end-now()>C.selesaiMenit*60000)return;ST.dlg={type:'yakin'};renderDlg()},
   kembali:function(){ST.dlg=null;renderDlg()},
   yaSelesai:function(){selesaiUjian('selesai')},
