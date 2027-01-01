@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private LinearLayout cover;
     private TextView coverText;
-    private boolean overlay = false;
+    private boolean overlay = false, dilaporkan = false;
     private ValueCallback<Uri[]> pilihFile;
     private PermissionRequest izinWeb;
     private boolean izinKeluar = false, dialogAktif = false, pickerAktif = false;
@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setSupportMultipleWindows(false);
-        s.setUserAgentString(s.getUserAgentString() + " RuangAsesmenApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " RuangAsesmenApp/1.2");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.setWebViewClient(new WebViewClient() {
@@ -234,19 +234,28 @@ public class MainActivity extends Activity {
     /** Periksa semua syarat; tampilkan penutup bila ada yang dilanggar. */
     private void cek() {
         if (izinKeluar) return;
-        if (!proteksi) { cover.setVisibility(View.GONE); web.setVisibility(View.VISIBLE); return; }
+        if (!proteksi) { dilaporkan = false; cover.setVisibility(View.GONE); web.setVisibility(View.VISIBLE); return; }
+        boolean langgar = true;
         if (overlay) {
-            tutup("Ada aplikasi mengambang / jendela lain yang menutupi layar.\nTutup aplikasi tersebut lalu ketuk Kembali ke ujian.");
+            tutup("Ada aplikasi mengambang / jendela lain yang menutupi layar.\nLayar ujian dikunci. Minta kode kepada proktor.");
         } else if (isInMultiWindowMode() || isInPictureInPictureMode() || jendelaKecil()) {
-            tutup("Layar terbagi, jendela melayang, dan PiP tidak diizinkan saat asesmen.\nTutup mode tersebut lalu ketuk Kembali ke ujian.");
+            tutup("Layar terbagi, jendela melayang, dan PiP tidak diizinkan saat asesmen.\nLayar ujian dikunci. Minta kode kepada proktor.");
         } else if (!dialogAktif && !pickerAktif && !hasWindowFocus()) {
-            tutup("Aplikasi ujian harus berada di depan.\nKetuk Kembali ke ujian.");
+            tutup("Aplikasi ujian harus berada di depan.\nLayar ujian dikunci. Minta kode kepada proktor.");
             h.postDelayed(this::keDepan, 300);
         } else if (!tersemat() && !dialogAktif && !pickerAktif) {
+            langgar = false;
             tutup("Penyematan layar belum aktif.\nAktifkan di Pengaturan > Keamanan > Penyematan layar, lalu ketuk Kembali ke ujian dan pilih Mulai.");
         } else {
+            langgar = false;
             cover.setVisibility(View.GONE);
             web.setVisibility(View.VISIBLE);
+        }
+        if (langgar && !dilaporkan) {
+            dilaporkan = true;
+            web.evaluateJavascript("window.pelanggaranNative&&window.pelanggaranNative('Aplikasi lain muncul di atas ujian')", null);
+        } else if (!langgar) {
+            dilaporkan = false;
         }
     }
 
