@@ -261,7 +261,7 @@ function bentrokDengan(d){
 }
 /* ---- simpan ke server ---- */
 function bangunItem(d){
-  var it={id:d.id,asesmen:d.asesmen||'',mapel:d.mapel,kelas:d.kelas,tanggal:d.tanggal,mulai:d.mulai,selesai:d.selesai,linkSoal:d.linkSoal||'',linkHasil:d.linkHasil||'',token:d.token,tokenAktif:!!d.tokenAktif};
+  var it={id:d.id,asesmen:d.asesmen||'',mapel:d.mapel,kelas:d.kelas,tanggal:d.tanggal,mulai:d.mulai,selesai:d.selesai,linkSoal:d.linkSoal||'',linkHasil:d.linkHasil||'',keluarMenit:d.keluarMenit||30,token:d.token,tokenAktif:!!d.tokenAktif};
   if(it.tokenAktif&&safeUrl(it.linkSoal))return sealLink(it.token,it.id,it.linkSoal).then(function(g){it.seg=g;return it});
   return Promise.resolve(it);
 }
@@ -405,11 +405,13 @@ function vJadwal(now){
     h+='<form class="f panel" id="sform" data-id="'+esc(f.id||'')+'">'+
       '<label class="fld">Jenis asesmen<select id="f_asesmen" required><option value="">Pilih jenis asesmen</option>'+jenisOpsi(f.asesmen)+'</select>'+
         '<input type="text" id="f_asesmenLain" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Tulis nama asesmen, mis. ASLM5" value="'+esc(jenisLain(f.asesmen)?f.asesmen:'')+'" style="margin-top:6px"'+(jenisLain(f.asesmen)?'':' hidden')+'></label>'+
-      '<label class="fld">Mata ujian<input type="text" id="f_mapel" required value="'+esc(f.mapel)+'" placeholder="mis. Matematika"></label>'+
+      '<label class="fld">Mata pelajaran<select id="f_mapel" required>'+mapelOpsi(f.mapel)+'</select>'+
+        '<input type="text" id="f_mapelLain" maxlength="120" autocomplete="off" placeholder="Tulis nama mata pelajaran" value="'+esc(mapelLain(f.mapel)?f.mapel:'')+'" style="margin-top:6px"'+(mapelLain(f.mapel)?'':' hidden')+'></label>'+
       '<label class="fld">Kelas / rombel<input type="text" id="f_kelas" value="'+esc(f.kelas)+'" placeholder="mis. 7, 8, 9 atau 7A, 7B"></label>'+
       '<label class="fld">Tanggal<input type="date" id="f_tanggal" required value="'+esc(f.tanggal)+'"></label>'+
       '<label class="fld">Mulai<input type="time" id="f_mulai" required value="'+esc(f.mulai)+'"></label>'+
       '<label class="fld">Selesai<input type="time" id="f_selesai" required value="'+esc(f.selesai)+'"></label>'+
+      '<label class="fld">Kode keluar wajib sampai menit ke-<input type="number" id="f_keluarMenit" min="1" max="240" step="1" value="'+esc(f.keluarMenit||30)+'"><span class="hint">Siswa yang ingin keluar dari soal sebelum menit ini harus memakai kode proktor. Sesudahnya boleh keluar sendiri.</span></label>'+
       '<label class="fld full">Tautan soal<input type="url" id="f_linkSoal" value="'+esc(f.linkSoal)+'" placeholder="https://"></label>'+
       '<label class="fld full">Tautan hasil<input type="url" id="f_linkHasil" value="'+esc(f.linkHasil)+'" placeholder="https://"></label>'+
       (ui.formMsg?'<div class="notice warn full" role="alert"><span>'+esc(ui.formMsg)+'</span></div>':'')+'<div class="full row"><button class="btn primary" type="submit">'+(isNew?'Simpan jadwal':'Simpan perubahan')+'</button><button class="btn" type="button" data-act="cancel">Batal</button></div></form>';
@@ -470,7 +472,7 @@ function vKodeKeluar(){
   var h='<div class="panel" style="margin-bottom:14px"><div class="between"><h3 style="margin:0">Kode keluar aplikasi ujian (Android)</h3><span class="muted small">Jadwal hari ini. Berganti tiap menit selama 30 menit pertama, setelah itu tetap.</span></div>';
   if(d===null||d===undefined)h+='<p class="muted small" style="margin:10px 0 0">Memuat kode...</p>';
   else if(!d.length)h+='<p class="muted small" style="margin:10px 0 0">Tidak ada jadwal hari ini.</p>';
-  else d.forEach(function(k){h+='<div class="between" style="margin-top:12px"><div><b>'+esc((k.asesmen?k.asesmen+' \u00b7 ':'')+k.mapel)+'</b><div class="muted small">Kelas '+esc(k.kelas)+' \u00b7 '+esc(k.mulai)+' - '+esc(k.selesai)+'</div></div><div style="text-align:right"><span class="token" style="font-size:1.6rem" data-kid="'+esc(k.id)+'">'+esc(k.kode)+'</span><div class="muted small" data-ksub="'+esc(k.id)+'">'+(k.tetap?'kode tetap':'berganti dalam '+k.sisa+' dtk')+'</div></div></div>'});
+  else d.forEach(function(k){h+='<div class="between" style="margin-top:12px"><div><b>'+esc((k.asesmen?k.asesmen+' \u00b7 ':'')+mp(k.mapel))+'</b><div class="muted small">Kelas '+esc(k.kelas)+' \u00b7 '+esc(k.mulai)+' - '+esc(k.selesai)+'</div></div><div style="text-align:right"><span class="token" style="font-size:1.6rem" data-kid="'+esc(k.id)+'">'+esc(k.kode)+'</span><div class="muted small" data-ksub="'+esc(k.id)+'">'+(k.tetap?'kode tetap':'berganti dalam '+k.sisa+' dtk')+'</div></div></div>'});
   return h+'</div>';
 }
 function loadKode(){
@@ -533,7 +535,7 @@ function vNilai(){
   var d=n.data;if(!d)return h+'<div class="panel muted">Pilih jadwal untuk menampilkan nilai.</div>';
   h+='<div class="panel"><div class="between" style="align-items:flex-start;gap:12px"><div>'+
     '<div class="muted small">Nama Asesmen</div><h2 style="margin:0 0 8px">'+esc(d.sesi.asesmen||'-')+'</h2>'+
-    '<div class="muted small">Mata Pelajaran</div><h2 style="margin:0">'+esc(d.sesi.mapel)+'</h2>'+
+    '<div class="muted small">Mata Pelajaran</div><h2 style="margin:0">'+esc(mp(d.sesi.mapel))+'</h2>'+
     '<div class="muted small" style="margin-top:6px">Kelas '+esc(d.sesi.kelas||'semua')+' &middot; '+esc(d.sesi.tanggal)+' &middot; '+d.total+' siswa</div></div>'+
     '<button class="btn primary" data-act="xls"'+(d.baris.length?'':' disabled')+'>Unduh XLS</button></div></div>';
   (d.catatan||[]).forEach(function(c){h+='<div class="muted small" style="margin:8px 0">'+esc(c)+'</div>'});
@@ -554,9 +556,9 @@ function muatXlsx(){
 function simpanBerkas(blob,nama){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nama;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000)}
 function unduhXls(){
   var d=ui.nilai&&ui.nilai.data;if(!d)return;
-  var nm=('Nilai-'+(d.sesi.asesmen||'')+'-'+d.sesi.mapel).replace(/[^A-Za-z0-9._-]+/g,'_').replace(/_+/g,'_');
+  var nm=('Nilai-'+(d.sesi.asesmen||'')+'-'+mp(d.sesi.mapel)).replace(/[^A-Za-z0-9._-]+/g,'_').replace(/_+/g,'_');
   muatXlsx().then(function(){
-    var aoa=[['Nama Asesmen',d.sesi.asesmen||'-'],['Mata Pelajaran',d.sesi.mapel],[],['NISN','Nama','Kelas','Nilai']].concat(d.baris.map(function(r){return [String(r.nisn),r.nama||'',r.kelas||'',r.nilai]}));
+    var aoa=[['Nama Asesmen',d.sesi.asesmen||'-'],['Mata Pelajaran',mp(d.sesi.mapel)],[],['NISN','Nama','Kelas','Nilai']].concat(d.baris.map(function(r){return [String(r.nisn),r.nama||'',r.kelas||'',r.nilai]}));
     var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:14},{wch:34},{wch:8},{wch:8}];
     var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Nilai');
     XLSX.writeFile(wb,nm+'.xls',{bookType:'biff8'});
@@ -565,7 +567,7 @@ function unduhXls(){
     /* tanpa internet ke pustaka Excel: tabel HTML yang tetap dibuka Excel sebagai .xls */
     var e=function(x){return esc(String(x==null?'':x))};
     var t='<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table>'+
-      '<tr><td>Nama Asesmen</td><td>'+e(d.sesi.asesmen||'-')+'</td></tr><tr><td>Mata Pelajaran</td><td>'+e(d.sesi.mapel)+'</td></tr><tr></tr>'+
+      '<tr><td>Nama Asesmen</td><td>'+e(d.sesi.asesmen||'-')+'</td></tr><tr><td>Mata Pelajaran</td><td>'+e(mp(d.sesi.mapel))+'</td></tr><tr></tr>'+
       '<tr><th>NISN</th><th>Nama</th><th>Kelas</th><th>Nilai</th></tr>'+
       d.baris.map(function(r){return '<tr><td style="mso-number-format:\'\\@\'">'+e(r.nisn)+'</td><td>'+e(r.nama)+'</td><td>'+e(r.kelas)+'</td><td>'+r.nilai+'</td></tr>'}).join('')+'</table></body></html>';
     simpanBerkas(new Blob(['\ufeff'+t],{type:'application/vnd.ms-excel'}),nm+'.xls');toast('Berkas XLS diunduh');
@@ -600,13 +602,22 @@ function jenisDaftar(){
   if(isAdmin())l=l.concat(JENIS_ADMIN);
   return l;
 }
+var MAPEL=[["Pendidikan Agama Islam dan Budi Pekerti", "PAI-BP"], ["Bahasa Indonesia", "B. Ind"], ["Matematika", "MTK"], ["Pendidikan Pancasila", "PP"], ["Ilmu Pengetahuan Alam", "IPA"], ["Ilmu Pengetahuan Sosial", "IPS"], ["Bahasa Inggris", "B. Ing"], ["Pendidikan Jasmani Kesehatan dan Olah Raga", "Penjaskes"], ["Informatika", "Infor"], ["Bahasa Daerah", "B. Dae"], ["Prakarya", "Prak"], ["Seni Budaya", "SBY"], ["Seni Rupa", "SR"]];
+function mp(n){n=String(n==null?'':n);for(var i=0;i<MAPEL.length;i++)if(MAPEL[i][0].toLowerCase()===n.trim().toLowerCase())return MAPEL[i][1];return n}
+function mapelOpsi(cur){
+  var h='<option value="">Pilih mata pelajaran</option>',i,ada=false;
+  for(i=0;i<MAPEL.length;i++){var sel=MAPEL[i][0]===cur;if(sel)ada=true;h+='<option value="'+esc(MAPEL[i][0])+'"'+(sel?' selected':'')+'>'+esc(MAPEL[i][0])+'</option>'}
+  return h+'<option value="__lain"'+(cur&&!ada?' selected':'')+'>Lainnya (tulis sendiri)</option>';
+}
+function mapelLain(cur){if(!cur)return false;for(var i=0;i<MAPEL.length;i++)if(MAPEL[i][0]===cur)return false;return true}
+function mapelVal(){var m=$('#f_mapel').value;if(m==='__lain'){var l=$('#f_mapelLain');return l?l.value.trim():''}return m}
 function jenisOpsi(cur){
   var l=jenisDaftar(),ada=!cur||l.indexOf(cur)>=0;
   return l.map(function(j){return '<option value="'+j+'"'+(j===cur?' selected':'')+'>'+j+'</option>'}).join('')+
     '<option value="__lain"'+(ada?'':' selected')+'>Tulis sendiri...</option>';
 }
 function jenisLain(cur){return !!cur&&jenisDaftar().indexOf(cur)<0}
-function lab(s){return (s.asesmen?s.asesmen+' \u00b7 ':'')+s.mapel}
+function lab(s){return (s.asesmen?s.asesmen+' \u00b7 ':'')+mp(s.mapel)}
 function sesiLama(){try{var o=JSON.parse(localStorage.getItem(OLDKEY)||'null');return ((o&&o.sessions)||[]).filter(function(x){return x&&!x.sample&&x.id&&x.mapel})}catch(e){return []}}
 function renderOverlay(){
   var old=$('#ov');if(old)old.remove();
@@ -637,7 +648,7 @@ function renderOverlay(){
 
 /* ---------- aksi ---------- */
 function byId(id){return S.sessions.filter(function(s){return s.id===id})[0]}
-function blank(){var n=new Date();return {id:'',asesmen:'',mapel:'',kelas:'',tanggal:ymd(n),mulai:'08:00',selesai:'09:30',linkSoal:'',linkHasil:'',bukaMenit:0}}
+function blank(){var n=new Date();return {id:'',asesmen:'',mapel:'',kelas:'',tanggal:ymd(n),mulai:'08:00',selesai:'09:30',linkSoal:'',linkHasil:'',bukaMenit:0,keluarMenit:30}}
 var A={
   tab:function(el){ui.tab=el.dataset.v;ui.form=null;ui.uform=null;ui.formMsg='';ui.confirmDel=null;ui.uconfirm=null;render()},
   add:function(){ui.form=blank();ui.formMsg='';render()},
@@ -681,6 +692,7 @@ document.addEventListener('click',function(e){
 document.addEventListener('change',function(e){
   var el=e.target;
   if(el.id==='n_sesi'){muatNilai(el.value);return}
+  if(el.id==='f_mapel'){var ml=$('#f_mapelLain');if(ml){ml.hidden=el.value!=='__lain';if(!ml.hidden)ml.focus()}return}
   if(el.id==='f_asesmen'){var li=$('#f_asesmenLain');if(li){li.hidden=el.value!=='__lain';if(!li.hidden)li.focus()}return}
   var a=el.dataset&&el.dataset.act;if(!a)return;
   var s0=byId(el.dataset.id);if(!s0||!bolehUbah(s0))return;
@@ -718,9 +730,9 @@ document.addEventListener('submit',function(e){
   var id=e.target.dataset.id,a=v('f_mulai'),b=v('f_selesai');
   if(b<=a){toast('Jam selesai harus setelah jam mulai');return}
   var as=$('#f_asesmen').value;if(as==='__lain')as=$('#f_asesmenLain').value.trim().toUpperCase().replace(/\s+/g,'');
-  if(!/^[A-Z][A-Z0-9]{1,11}$/.test(as)){ui.form=Object.assign({},ui.form,{asesmen:as,mapel:v('f_mapel'),kelas:v('f_kelas'),tanggal:v('f_tanggal'),mulai:v('f_mulai'),selesai:v('f_selesai'),linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil')});ui.formMsg='Jenis asesmen: huruf dan angka saja, 2-12 karakter (mis. ASLM5).';render();return}
-  if(!isAdmin()&&JENIS_ADMIN.indexOf(as)>=0){ui.form=Object.assign({},ui.form,{asesmen:as,mapel:v('f_mapel'),kelas:v('f_kelas'),tanggal:v('f_tanggal'),mulai:v('f_mulai'),selesai:v('f_selesai'),linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil')});ui.formMsg='ASTS, ASAS, dan ASAT hanya boleh dijadwalkan oleh admin.';render();return}
-  var d={asesmen:as,mapel:v('f_mapel'),kelas:normKelas(v('f_kelas')),tanggal:v('f_tanggal'),mulai:a,selesai:b,linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil')};
+  if(!/^[A-Z][A-Z0-9]{1,11}$/.test(as)){ui.form=Object.assign({},ui.form,{asesmen:as,mapel:mapelVal(),kelas:v('f_kelas'),tanggal:v('f_tanggal'),mulai:v('f_mulai'),selesai:v('f_selesai'),linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil'),keluarMenit:v('f_keluarMenit')});ui.formMsg='Jenis asesmen: huruf dan angka saja, 2-12 karakter (mis. ASLM5).';render();return}
+  if(!isAdmin()&&JENIS_ADMIN.indexOf(as)>=0){ui.form=Object.assign({},ui.form,{asesmen:as,mapel:mapelVal(),kelas:v('f_kelas'),tanggal:v('f_tanggal'),mulai:v('f_mulai'),selesai:v('f_selesai'),linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil'),keluarMenit:v('f_keluarMenit')});ui.formMsg='ASTS, ASAS, dan ASAT hanya boleh dijadwalkan oleh admin.';render();return}
+  var d={asesmen:as,mapel:mapelVal(),kelas:normKelas(v('f_kelas')),tanggal:v('f_tanggal'),mulai:a,selesai:b,linkSoal:v('f_linkSoal'),linkHasil:v('f_linkHasil'),keluarMenit:Math.max(1,Math.min(240,parseInt(v('f_keluarMenit'),10)||30))};
   var baru=!id,base=baru?Object.assign({id:uid(),token:genToken(),tokenAktif:true},d):Object.assign({},byId(id),d);
   if(!baru&&!bolehUbah(byId(id)))return;
   var bt=bentrokDengan(base);
