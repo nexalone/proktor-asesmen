@@ -246,7 +246,9 @@ var C=Object.assign({sekolah:'SMP NEGERI 1 KALIWEDI',alamat:'Jl. Raya Ki Gesang 
 var TZ='Asia/Jakarta';
 var $=function(s,r){return (r||document).querySelector(s)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-var lab=function(s){return (s&&s.asesmen?s.asesmen+' \u00b7 ':'')+(s?s.mapel:'')};
+var MAPEL=[["Pendidikan Agama Islam dan Budi Pekerti", "PAI-BP"], ["Bahasa Indonesia", "B. Ind"], ["Matematika", "MTK"], ["Pendidikan Pancasila", "PP"], ["Ilmu Pengetahuan Alam", "IPA"], ["Ilmu Pengetahuan Sosial", "IPS"], ["Bahasa Inggris", "B. Ing"], ["Pendidikan Jasmani Kesehatan dan Olah Raga", "Penjaskes"], ["Informatika", "Infor"], ["Bahasa Daerah", "B. Dae"], ["Prakarya", "Prak"], ["Seni Budaya", "SBY"], ["Seni Rupa", "SR"]];
+function mp(n){n=String(n==null?'':n);for(var i=0;i<MAPEL.length;i++)if(MAPEL[i][0].toLowerCase()===n.trim().toLowerCase())return MAPEL[i][1];return n}
+var lab=function(s){return (s&&s.asesmen?s.asesmen+' \u00b7 ':'')+(s?mp(s.mapel):'')};
 var pad=function(n){return String(n).padStart(2,'0')};
 
 /* ---------- penyimpanan ---------- */
