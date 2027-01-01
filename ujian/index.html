@@ -880,7 +880,7 @@ function mulaiUjian(s,url){
 function updExam(n){
   var a=ST.aktif;if(!a)return;
   var rem=a.end-n;
-  if(rem<=0){selesaiUjian('habis');return}
+  if(rem<=0){picuBep('e|'+a.id+'|0',a.end,a.end,true);selesaiUjian('habis');return}
   var cd=$('#cd');if(cd){cd.textContent=fmtHMS(rem);var w=cd.parentNode;if(w)w.className='cd'+(rem<=300000?' bad':(rem<=C.selesaiMenit*60000?' warn':''))}
   var can=rem<=C.selesaiMenit*60000,f=$('#fin');
   if(f&&f.disabled===can)f.disabled=!can;
@@ -944,6 +944,49 @@ document.addEventListener('submit',function(e){
   else if(e.target.id==='tkForm'){e.preventDefault();submitToken()}
 });
 document.addEventListener('input',function(e){if(e.target.id==='tkIn'){var p=e.target.selectionStart;e.target.value=e.target.value.toUpperCase();try{e.target.setSelectionRange(p,p)}catch(x){}}});
+
+/* ---------- bunyi pengingat waktu ---------- */
+// Menjelang mulai: bep pendek pada 6, 4, 2 detik sebelum mulai, bep panjang tepat saat mulai.
+// Menjelang selesai: bep pendek tiap menit pada 5..1 menit sebelum selesai, bep panjang tepat saat selesai.
+var AU={ctx:null,fired:{}};
+function auSiap(){
+  try{
+    if(!AU.ctx){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;AU.ctx=new AC()}
+    if(AU.ctx.state==='suspended')AU.ctx.resume();
+  }catch(e){}
+}
+['pointerdown','touchend','click','keydown'].forEach(function(ev){document.addEventListener(ev,auSiap,{passive:true})});
+function bep(panjang){
+  try{
+    auSiap();var c=AU.ctx;if(!c||c.state!=='running')return;
+    var o=c.createOscillator(),g=c.createGain(),t=c.currentTime,d=panjang?1.2:0.18;
+    o.type='sine';o.frequency.value=panjang?1000:880;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.6,t+0.02);g.gain.setValueAtTime(0.6,t+d-0.05);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+0.02);
+  }catch(e){}
+}
+function picuBep(key,target,n,panjang){
+  var d=n-target;
+  if(d<0||d>900||AU.fired[key])return;
+  AU.fired[key]=1;bep(panjang);
+}
+function cekBep(){
+  if(!ST.siswa)return;var n=now(),i,s,a;
+  if(ST.view==='ujian'&&ST.aktif){
+    a=ST.aktif;
+    for(i=5;i>=1;i--)picuBep('e|'+a.id+'|'+i,a.end-i*60000,n,false);
+    picuBep('e|'+a.id+'|0',a.end,n,true);
+  }else if(ST.view==='jadwal'){
+    var L=mine();
+    for(i=0;i<L.length;i++){
+      s=L[i];if(status(s,n)!=='soon'&&status(s,n)!=='now')continue;
+      var t0=startMs(s);if(t0-n>7000||n-t0>2000)continue;
+      [6000,4000,2000].forEach(function(o){picuBep('s|'+s.id+'|'+o,t0-o,n,false)});
+      picuBep('s|'+s.id+'|0',t0,n,true);
+    }
+  }
+}
+setInterval(cekBep,250);
 
 /* ---------- jam ---------- */
 setInterval(function(){
