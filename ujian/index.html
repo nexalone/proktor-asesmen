@@ -566,9 +566,9 @@ function vRekap(n){
     if(sudah){st='<span class="chip ok">Sudah dikerjakan</span>';if(typeof nil==='number'){var pr=predikat(nil);nl=pr[0];ket=pr[1];gc=' g'+pr[0]}else if(s.linkHasil){nl='\u2026';ket='menunggu'}}
     else if(n>endMs(s))st='<span class="chip bad">Belum dikerjakan</span>';
     else st='<span class="chip wa">Belum</span>';
-    return '<tr><td>'+esc(lab(s))+'<div class="muted small">'+esc(tglPendek(s.tanggal))+'</div></td><td>'+st+'</td><td class="g'+gc+'">'+nl+'</td><td class="kt">'+esc(ket)+'</td></tr>';
+    return '<tr><td>'+esc(lab(s))+'<div class="muted small">'+esc(tglPendek(s.tanggal))+'</div></td><td class="g'+gc+'">'+nl+'</td><td class="kt">'+esc(ket)+'</td></tr>';
   }).join('');
-  return '<div class="rekap"><div class="dayhead">Rekap asesmen</div><div class="tw"><table><thead><tr><th>Asesmen</th><th>Status</th><th>Nilai</th><th>Keterangan</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  return '<div class="rekap"><div class="dayhead">Rekap asesmen</div><div class="tw"><table><thead><tr><th>Asesmen</th><th>Nilai</th><th>Keterangan</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
     '<p class="legend">A Istimewa: 90-100 \u00b7 B Baik: 80-89 \u00b7 C Cukup: 75-79 \u00b7 D Kurang: di bawah 75</p></div>';
 }
 
