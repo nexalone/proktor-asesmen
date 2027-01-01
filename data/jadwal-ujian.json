@@ -1,20 +1,20 @@
 {
-  "updated": "2027-01-01T06:23:59.586Z",
+  "updated": "2027-01-01T07:25:13.107Z",
   "sessions": [
     {
       "id": "46s65dfy2fu7",
       "asesmen": "ASLM1",
-      "mapel": "IPA",
+      "mapel": "Ilmu Pengetahuan Alam",
       "kelas": "9",
       "tanggal": "2027-01-01",
-      "mulai": "10:00",
-      "selesai": "11:30",
+      "mulai": "15:00",
+      "selesai": "17:30",
       "bukaMenit": 0,
       "linkHasil": "https://docs.google.com/spreadsheets/d/1SoJsgMt28ObrPjqaio733a60FSFCP2AMAjxtSE6QixM/edit?usp=drive_link",
       "soal": {
-        "s": "1jAh5U+IR8N7Na3GbVnZBw==",
-        "i": "6Hwp6hz5DoR/8H/M",
-        "c": "agVwdkeC2h5d2fw5ByZ3oBy299d+RiI32wkqrZO0JzSekW0aoBYWre+VX83Oz7IM/857W/n+IHaX3xUQA4vAD7gF8t8NmJkBe2yCdk+spUQCJnE0G4fIa1zivmMJTneuCzwMjdiIMaQLWMd3HScogzpoMYsqABQ60pN/KI8nN13CaDwOK7nstJYAGC4BaslAJS86gCYbdbtW",
+        "s": "Ikjh8piquzb8Oc8Q6fCUjA==",
+        "i": "NV5WbdweISNYVyyT",
+        "c": "cCzGuGRp9Yz1VcAlfWkPfdpdfBiT/73QvV3SpQ6jctR6vLNSkCStU0cW4bB+GIbqCa+1zETtgmjrBi+yqw56CTXEFAF/Txt/qI5TXmUbcVX5ff8dDhP2h897zvBWEQbOB+KLPtCkBuVupPYm3PWcUrs8Dr1f2q/ZePd1Y6pCTTUfjL7gl22DKZr1ySY89bb71HGQZlrXZx+A",
         "n": 150000
       }
     }
