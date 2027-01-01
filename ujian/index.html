@@ -639,7 +639,7 @@ function vUjian(){
   var a=ST.aktif;
   return '<div class="exam"><div class="bar"><div class="t"><b>'+esc(a.mapel)+'</b><span>'+esc(ST.siswa.nama)+' \u00b7 Kelas '+esc(ST.siswa.kelas||'-')+'</span></div>'+
     '<div class="cd"><small>Sisa waktu</small><b id="cd">--:--:--</b></div>'+
-    (NATIVE?'<button class="btn sm" data-act="keluarNat">Keluar</button>':'')+'<button class="btn primary sm" id="fin" data-act="selesai" disabled>Selesai</button></div>'+
+    '<button class="btn primary sm" id="fin" data-act="selesai"'+(NATIVE?'>Keluar':' disabled>Selesai')+'</button></div>'+
     '<div class="hint" id="finh"></div>'+
     '<iframe id="frm" title="Soal ujian" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-modals allow-downloads" referrerpolicy="no-referrer" '+frameAttr(a.url)+'></iframe>'+
     '<div class="foot">'+(NATIVE?'':'<span class="aman" id="aman"></span>')+(/^demo:/.test(a.url)?'Soal contoh':'<a href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">Soal tidak tampil? Buka di tab baru</a>')+'</div></div>';
@@ -697,6 +697,14 @@ function renderDlg(){
     el.innerHTML='<div class="mask"><div class="modal" role="alertdialog" aria-modal="true"><h2>Ujian belum dimulai</h2>'+
       '<p class="muted">'+(sb?esc(lab(sb))+' baru dimulai pukul <b>'+esc(sb.mulai)+' WIB</b>'+(mnt<=180?' ('+mnt+' menit lagi)':'')+'. ':'')+'Soal belum bisa dibuka. Tunggu sampai waktu mulai, lalu pilih ujian ini lagi.</p>'+
       '<div class="stack"><button class="btn primary lg" data-act="kembali">Kembali ke jadwal</button></div></div></div>';
+  }else if(d.type==='keluarYa'){
+    el.innerHTML='<div class="mask"><div class="modal" role="dialog" aria-modal="true"><h2>Keluar dari ujian?</h2><p class="muted">Anda kembali ke halaman jadwal. Ujian belum ditandai selesai.</p>'+
+      '<div class="stack"><button class="btn primary lg" data-act="yaKeluar">Ya, keluar</button><button class="btn lg" data-act="kembali">Kembali ke soal</button></div></div></div>';
+  }else if(d.type==='keluarKode'){
+    el.innerHTML='<div class="mask"><form class="modal" id="kkForm" role="dialog" aria-modal="true"><h2>Keluar dari ujian</h2><p class="muted">Sebelum batas waktu yang ditetapkan proktor, keluar memerlukan kode dari proktor.</p>'+
+      '<input id="kkIn" class="txt mono" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="------" aria-label="Kode dari proktor"><div class="err" id="kkErr" role="status"></div>'+
+      '<div class="stack"><button class="btn primary lg" type="submit" id="kkGo">Keluar</button><button class="btn lg" type="button" data-act="kembali">Kembali ke soal</button></div></form></div>';
+    setTimeout(function(){var i=$('#kkIn');if(i)i.focus()},50);
   }else if(d.type==='yakin'){
     el.innerHTML='<div class="mask"><div class="modal" role="dialog" aria-modal="true"><h2>Yakin sudah selesai?</h2><p class="muted">Setelah menekan Ya, soal ditutup dan tidak bisa dibuka lagi.</p>'+
       '<div class="stack"><button class="btn primary lg" data-act="yaSelesai">Ya, selesai</button><button class="btn lg" data-act="kembali">Kembali ke soal</button></div></div></div>';
@@ -709,6 +717,8 @@ function flash(t,m){ST.msg={t:t,m:m};render();clearTimeout(flash.w);flash.w=setT
 /* ---------- QR asesmen (pengganti token) ---------- */
 var IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 var NATIVE=/RuangAsesmenApp/.test(navigator.userAgent);
+var APPV=(/RuangAsesmenApp\/([\d.]+)/.exec(navigator.userAgent)||[0,'0'])[1];
+var APPLAMA=NATIVE&&parseFloat(APPV)<1.2;
 var qs={stream:null,t:0,busy:false,cv:null};
 function qmsg(m,c){var e=$('#qmsg');if(e){e.textContent=m||'';e.className='smsg'+(c?' '+c:'')}}
 function stopQr(){clearTimeout(qs.t);qs.busy=false;if(qs.stream){qs.stream.getTracks().forEach(function(t){t.stop()});qs.stream=null}}
@@ -774,7 +784,7 @@ window.addEventListener('hashchange',function(){if(tiketDari(location.hash))pros
 /* ---------- mode aman peramban (iPhone dan perangkat tanpa APK) ---------- */
 var PK='ujian.kunci',aman={on:false,lock:false,fs:false,wake:null,cb:null};
 function kunciKey(s){return ST.siswa?ST.siswa.nisn+'|'+s.id:''}
-function kunciAda(s){return !NATIVE&&!!(lget(PK)[kunciKey(s)])}
+function kunciAda(s){return !!(lget(PK)[kunciKey(s)])}
 function pelCount(){var a=ST.aktif;return a&&ST.siswa?((lget('ujian.pel')[ST.siswa.nisn+'|'+a.id])||0):0}
 function catatPel(why){
   var a=ST.aktif;if(!a||!ST.siswa)return;var k=ST.siswa.nisn+'|'+a.id,o=lget('ujian.pel');o[k]=(o[k]||0)+1;lset('ujian.pel',o);
@@ -803,6 +813,11 @@ function tampilKunci(lanjut,sesi){
     },function(e){b.disabled=false;err.textContent=(e&&e.kode)?e.message:'Tidak bisa menghubungi server. Periksa internet.'});
   });
 }
+// Dilaporkan aplikasi Android: fokus hilang / ada aplikasi mengambang / layar terbagi.
+window.pelanggaranNative=function(why){
+  if(!NATIVE||ST.view!=='ujian'||!ST.aktif||aman.lock)return;
+  aman.lock=true;catatPel(why||'Aplikasi lain muncul di atas ujian');tampilKunci();
+};
 function langgar(why){
   if(!aman.on||aman.lock||ST.view!=='ujian'||!ST.aktif)return;
   aman.lock=true;catatPel(why);tampilKunci();updAman();
@@ -875,7 +890,8 @@ function mulaiUjian(s,url){
   url=isiIdentitas(url);
   ST.aktif={id:s.id,url:url,mapel:lab(s),end:endMs(s)};
   sset(AK,ST.aktif);ST.view='ujian';render();nat('mulai');
-  if(!NATIVE){amanOn();minta(document.documentElement);updAman();if(lget(PK)[ST.siswa.nisn+'|'+s.id]){aman.lock=true;tampilKunci()}}
+  if(!NATIVE){amanOn();minta(document.documentElement);updAman()}
+  if(lget(PK)[ST.siswa.nisn+'|'+s.id]){aman.lock=true;tampilKunci()}
 }
 function updExam(n){
   var a=ST.aktif;if(!a)return;
@@ -883,6 +899,13 @@ function updExam(n){
   if(rem<=0){picuBep('e|'+a.id+'|0',a.end,a.end,true);selesaiUjian('habis');return}
   var cd=$('#cd');if(cd){cd.textContent=fmtHMS(rem);var w=cd.parentNode;if(w)w.className='cd'+(rem<=300000?' bad':(rem<=C.selesaiMenit*60000?' warn':''))}
   var can=rem<=C.selesaiMenit*60000,f=$('#fin');
+  if(NATIVE){
+    if(f&&f.textContent!==(can?'Selesai':'Keluar'))f.textContent=can?'Selesai':'Keluar';
+    var h2=$('#finh');
+    if(h2&&APPLAMA){h2.textContent='Aplikasi di HP ini versi lama. Pasang APK terbaru dari proktor/sekolah.';return}
+    if(h2)h2.textContent=can?'Tekan Selesai bila Anda sudah selesai mengerjakan.':(window.bolehKeluar()==='ya'?'Tombol Keluar dapat dipakai langsung. Tombol Selesai aktif pukul '+fmtJam(a.end-C.selesaiMenit*60000)+'.':'Keluar sebelum waktunya memerlukan kode dari proktor. Tombol Selesai aktif pukul '+fmtJam(a.end-C.selesaiMenit*60000)+'.');
+    return;
+  }
   if(f&&f.disabled===can)f.disabled=!can;
   var h=$('#finh');
   if(h)h.textContent=can?'Tekan Selesai bila Anda sudah selesai mengerjakan.':'Tombol Selesai aktif pukul '+fmtJam(a.end-C.selesaiMenit*60000)+', '+C.selesaiMenit+' menit sebelum waktu berakhir.';
@@ -928,8 +951,13 @@ var A={
   tkBatal:function(){ST.dlg=null;renderDlg()},
   qrDlg:function(){var id=ST.dlg&&ST.dlg.id;ST.dlg={type:'qr',id:id};renderDlg()},
   qrTutup:function(){stopQr();var id=ST.dlg&&ST.dlg.id;ST.dlg=id?{type:'token',id:id}:null;renderDlg()},
-  keluarNat:function(){nat('keluar')},
-  selesai:function(){var a=ST.aktif;if(!a||a.end-now()>C.selesaiMenit*60000)return;ST.dlg={type:'yakin'};renderDlg()},
+  yaKeluar:function(){ST.dlg=null;renderDlg();window.keluarUjian()},
+  selesai:function(){
+    var a=ST.aktif;if(!a)return;
+    if(a.end-now()<=C.selesaiMenit*60000){ST.dlg={type:'yakin'};renderDlg();return}
+    if(!NATIVE)return;
+    ST.dlg={type:window.bolehKeluar()==='ya'?'keluarYa':'keluarKode'};renderDlg();
+  },
   kembali:function(){ST.dlg=null;renderDlg()},
   yaSelesai:function(){selesaiUjian('selesai')},
   tutup:function(){logout();try{window.close()}catch(e){}setTimeout(function(){ST.view='tutup';render()},300)},
@@ -942,6 +970,13 @@ document.addEventListener('click',function(e){
 document.addEventListener('submit',function(e){
   if(e.target.id==='mform'){e.preventDefault();var v=nisnFrom($('#nisnIn').value);if(v)onScanned(v,false)}
   else if(e.target.id==='tkForm'){e.preventDefault();submitToken()}
+  else if(e.target.id==='kkForm'){
+    e.preventDefault();var kode=($('#kkIn').value||'').replace(/\D/g,''),er=$('#kkErr'),bt=$('#kkGo');
+    if(kode.length!==6){er.textContent='Kode terdiri dari 6 angka.';return}
+    bt.disabled=true;er.textContent='Memeriksa...';
+    var pr=C.demo?(kode==='123456'?Promise.resolve({}):Promise.reject(Object.assign(new Error('Kode salah (contoh: 123456).'),{kode:403}))):apiPost('cekKeluar',{kode:kode});
+    pr.then(function(){ST.dlg=null;renderDlg();window.keluarUjian()},function(x){bt.disabled=false;er.textContent=(x&&x.kode)?x.message:'Tidak bisa menghubungi server. Periksa internet.'});
+  }
 });
 document.addEventListener('input',function(e){if(e.target.id==='tkIn'){var p=e.target.selectionStart;e.target.value=e.target.value.toUpperCase();try{e.target.setSelectionRange(p,p)}catch(x){}}});
 
@@ -1006,7 +1041,7 @@ function init(){
     loadJadwal().then(function(){loadRekap().then(function(){if(ST.view==='jadwal'&&!ST.dlg)render()})});
     loadJadwal().then(function(){
       if(ak&&ak.id&&ak.url&&soalOk(ak.url)){
-        if(ak.end-now()>0&&!doneAt(sw.nisn,ak.id)){ST.aktif=ak;ST.view='ujian';render();nat('mulai');if(!NATIVE){amanOn();updAman();aman.lock=true;tampilKunci()}return}
+        if(ak.end-now()>0&&!doneAt(sw.nisn,ak.id)){ST.aktif=ak;ST.view='ujian';render();nat('mulai');if(!NATIVE){amanOn();updAman();aman.lock=true;tampilKunci()}else if(lget(PK)[sw.nisn+'|'+ak.id]){aman.lock=true;tampilKunci()}return}
         if(!doneAt(sw.nisn,ak.id)){ST.aktif=ak;selesaiUjian('habis');return}
         sset(AK,null);
       }
