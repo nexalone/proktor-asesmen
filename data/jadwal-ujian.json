@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T09:03:01.211Z",
+  "updated": "2027-01-01T02:52:26.224Z",
   "sessions": [
     {
       "id": "1wzmavquy0kq",
@@ -57,15 +57,15 @@
       "asesmen": "ASLM2",
       "mapel": "IPA",
       "kelas": "9",
-      "tanggal": "2026-12-31",
-      "mulai": "17:00",
-      "selesai": "19:30",
+      "tanggal": "2026-12-02",
+      "mulai": "08:00",
+      "selesai": "10:30",
       "bukaMenit": 0,
       "linkHasil": "https://docs.google.com/spreadsheets/d/1BnGflI-oYGiMTDQt1qSRf7cFgGcZJ_kL7UaaFMq1vfw/edit?usp=drive_link",
       "soal": {
-        "s": "KROlURWfd5FRiHzt5JKFUg==",
-        "i": "bSeZeTKiZdwGtZwz",
-        "c": "Qsqw92rsg1x3u0t5YVaP5cXebdxbnVcc+MIWBb55ieanl3JBtsWn3ca1tumX4fC5Q7hFA/yFmMuPvzGYlUNDQUvjFHzhX0DfVdpYj6n92hoSxDPOsQhx9pQBOAi17XE2TtB+lzCmWXtZfMW1aMp155s4bcUnzPqBKfTjpRQUFhagTkV4qS+n4jZN6/yeCH/OWPnfVBZZkRZT",
+        "s": "jj3sR0PwwkbBOjz02xNsNA==",
+        "i": "acY7lac7WWMImkcT",
+        "c": "tSbavTG88rJP/yEVYB+qvh8lVV0roQ4BPRzJdEq1QC8q1maBdduviiyqX4RavzZMAkwC2swSHKW4eYzN4mixxhRKTOx/YetNiASwsOT45DGYG9026dd6rO1RYbth2ri6X+j/LdPtTULc/fs0fFQ7Mutu21ha5mvprYCmA6XjMGUHtYJwLcSPI4PA18xCd1g3iB87kZb5kYKM",
         "n": 150000
       }
     }
