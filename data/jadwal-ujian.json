@@ -1,23 +1,6 @@
 {
-  "updated": "2027-01-01T06:23:48.746Z",
+  "updated": "2027-01-01T06:23:59.586Z",
   "sessions": [
-    {
-      "id": "9912yrxamyy4",
-      "asesmen": "ASLM1",
-      "mapel": "IPA",
-      "kelas": "8",
-      "tanggal": "2027-01-01",
-      "mulai": "08:00",
-      "selesai": "09:30",
-      "bukaMenit": 0,
-      "linkHasil": "https://docs.google.com/spreadsheets/d/1mIkkfR3M0t_H5LM58pVIkqD1Xd7PkYVLnWQMBCk-66c/edit?usp=drive_link",
-      "soal": {
-        "s": "+HZYGO5IlVzqM5C+8TVslw==",
-        "i": "E8Xi6q+Vnk44gZpm",
-        "c": "9XDu1n3eHV9fLnf40iy6yi6B4aS7FQ2fYMLKwXnp4dPNR6CviGoYKDmdgpFPnzoWMo/S2i84D3EsjNTeZXickz6s4b8EmX3/52BMn52oI3uH58zXKqLeQlTfn8GTe49qL0sm4vopEESBRDOWIQnBY8jFUJqKjtU=",
-        "n": 150000
-      }
-    },
     {
       "id": "46s65dfy2fu7",
       "asesmen": "ASLM1",
