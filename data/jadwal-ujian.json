@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-01T07:25:13.107Z",
+  "updated": "2027-01-02T00:13:45.336Z",
   "sessions": [
     {
       "id": "46s65dfy2fu7",
@@ -15,6 +15,23 @@
         "s": "Ikjh8piquzb8Oc8Q6fCUjA==",
         "i": "NV5WbdweISNYVyyT",
         "c": "cCzGuGRp9Yz1VcAlfWkPfdpdfBiT/73QvV3SpQ6jctR6vLNSkCStU0cW4bB+GIbqCa+1zETtgmjrBi+yqw56CTXEFAF/Txt/qI5TXmUbcVX5ff8dDhP2h897zvBWEQbOB+KLPtCkBuVupPYm3PWcUrs8Dr1f2q/ZePd1Y6pCTTUfjL7gl22DKZr1ySY89bb71HGQZlrXZx+A",
+        "n": 150000
+      }
+    },
+    {
+      "id": "1w7axmdjxzxl",
+      "asesmen": "ASLM1",
+      "mapel": "Ilmu Pengetahuan Sosial",
+      "kelas": "9",
+      "tanggal": "2027-01-02",
+      "mulai": "08:00",
+      "selesai": "09:30",
+      "bukaMenit": 0,
+      "linkHasil": "https://docs.google.com/spreadsheets/d/11GooJRSj6hvnON6YB4_2H8-_SsuuFc4MyiHpTdnbwKI/edit?usp=sharing",
+      "soal": {
+        "s": "6X8ZlOK1Ah2aV7H22b6hUw==",
+        "i": "9rpin4OuKrlGPBOm",
+        "c": "ZNAcdp19Qpx+R89y4WIE0zKfPzJZ1vSvmQIB7qmOGpo4zaLzsiSbQGV5MbezQVUV8Yss6rfZZi+TwBpeQYJLNSWtOzfaRRcKQfRL1ZXthraNS++EiOp8fTfiealPAedEfzzGsKnykF4VHk0t6ix0s9CBF5nYVsrEwyCQ+glnnuMX75yhMCjcfRfVghwKEI9GhGEls0DXY0Pl",
         "n": 150000
       }
     }
