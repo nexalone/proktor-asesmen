@@ -708,7 +708,7 @@ function renderDlg(){
       '<div class="stack"><button class="btn primary lg" type="submit" id="kkGo">Keluar</button><button class="btn lg" type="button" data-act="kembali">Kembali ke soal</button></div></form></div>';
     setTimeout(function(){var i=$('#kkIn');if(i)i.focus()},50);
   }else if(d.type==='yakin'){
-    el.innerHTML='<div class="mask"><div class="modal" role="dialog" aria-modal="true"><h2>Yakin sudah selesai?</h2><p class="muted">Setelah menekan Ya, soal ditutup dan tidak bisa dibuka lagi.</p>'+
+    el.innerHTML='<div class="mask"><div class="modal" role="dialog" aria-modal="true"><h2>'+(d.terkirim?'Jawaban sudah terkirim?':'Yakin sudah selesai?')+'</h2><p class="muted">'+(d.terkirim?'Sepertinya Anda baru saja menekan Kirim di soal. Tekan Ya, selesai untuk menutup soal. Setelah itu soal tidak bisa dibuka lagi.':'Setelah menekan Ya, soal ditutup dan tidak bisa dibuka lagi.')+'</p>'+
       '<div class="stack"><button class="btn primary lg" data-act="yaSelesai">Ya, selesai</button><button class="btn lg" data-act="kembali">Kembali ke soal</button></div></div></div>';
   }
 }
@@ -885,8 +885,20 @@ function submitToken(){
 function isiIdentitas(url){
   var sw=ST.siswa;if(!sw||/^demo:/.test(url))return url;
   var v={NISN:sw.nisn,NAMA:sw.nama,KELAS:sw.kelas||''};
-  return String(url).replace(/(?:\{|%7B)(NISN|NAMA|KELAS)(?:\}|%7D)/gi,function(m,k){return encodeURIComponent(v[k.toUpperCase()])});
+  var u=String(url).replace(/(?:\{|%7B)(NISN|NAMA|KELAS)(?:\}|%7D)/gi,function(m,k){return encodeURIComponent(v[k.toUpperCase()])});
+  // Google Form 2 halaman (halaman 1 = isian awal, halaman 2 = soal): langsung buka halaman 2, isian awal tetap terbawa.
+  if(/^https:\/\/docs\.google\.com\/forms\//i.test(u)&&!/pageHistory=/i.test(u)&&/entry\.\d+=/.test(u)){
+    var hs=u.indexOf('#'),fr=hs<0?'':u.slice(hs);if(hs>=0)u=u.slice(0,hs);
+    u+=(u.indexOf('?')<0?'?':'&')+'pageHistory=0,1'+fr;
+  }
+  return u;
 }
+// Google Form yang dikirim membuka halaman baru di bingkai: muatan kedua = jawaban terkirim.
+document.addEventListener('load',function(e){
+  var t=e.target;if(!t||t.id!=='frm'||ST.view!=='ujian')return;
+  t.__k=(t.__k||0)+1;
+  if(t.__k>=2&&!ST.dlg){ST.dlg={type:'yakin',terkirim:1};renderDlg()}
+},true);
 function nat(f){try{if(window.AsesmenNative&&AsesmenNative[f])AsesmenNative[f]()}catch(e){}}
 function mulaiUjian(s,url){
   url=isiIdentitas(url);
